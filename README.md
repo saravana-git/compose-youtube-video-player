@@ -1,0 +1,122 @@
+# YouTube-Style Jetpack Compose Video Player
+
+A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video player component built to mirror the mobile YouTube player experience.
+
+## Features
+
+- **Core playback & overlay**: Play / Pause / Replay / Retry pill, custom YouTube-red seek bar with buffered progress & floating scrub time preview pill, live `elapsed / total` timestamps, persistent buffering spinner, tap-to-toggle & automatic 3-second control fade-out.
+- **Double-tap ±10s seek**: Left/right double-tap with curved translucent YouTube arc, expanding tap ripple, staggered animated chevrons (`<<<` / `>>>`), and cumulative rapid-tap accumulation (`10s → 20s → 30s`). Center double-tap toggles play/pause.
+- **Fullscreen & immersive mode**: Locks host `Activity` to sensor landscape, hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
+- **Settings bottom sheet (Material 3)**: In-sheet sub-menu navigation for **Quality** (Media3 adaptive track discovery or custom quality hooks), **Playback speed** (`0.25x` – `2x` with `Normal`), **Captions** (Media3 text tracks / sidecar WebVTT or custom caption hooks), and **Audio Mute**.
+- **Playlist & Next / Previous**: Built-in Media3 playlist management (`skipToNext`, YouTube-style `skipToPrevious` restart-or-previous) plus optional `onNextClick` / `onPreviousClick` overrides.
+- **Swipe-down mini-player**: Smooth interactive vertical drag from expanded 16:9 player to a docked bottom mini-player (with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states for zero flicker), tap/swipe-up to expand, horizontal swipe or `X` to dismiss, and a 2dp YouTube-red bottom progress strip.
+
+## Files
+
+Drop the `com/example/youtubeplayer/` folder into your app's `src/main/java/` (or `src/main/kotlin/`) directory and adjust the package name if desired:
+
+| File | Responsibility |
+| --- | --- |
+| `YouTubePlayerModels.kt` | Data classes (`YouTubeVideoItem`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig`) and formatting/clamping utilities |
+| `YouTubePlayerState.kt` | Media3 `ExoPlayer` wrapper, lifecycle pause/resume, track discovery, progress polling, and controls auto-hide timer |
+| `YouTubeSeekBar.kt` | Custom YouTube-red timeline scrubber (`YouTubeSeekBar`) and 2dp mini progress strip (`YouTubeMiniProgressBar`) |
+| `YouTubeGestureOverlay.kt` | Single-tap toggle and cumulative double-tap ±10s seek with ripple & chevron animation |
+| `YouTubeControlsOverlay.kt` | Top bar, center transport controls, bottom bar, timestamps, and buffering/error states |
+| `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` with Quality, Playback Speed, Captions, and Audio menus |
+| `YouTubeFullscreenHandler.kt` | Landscape orientation lock, immersive system bars, and `BackHandler` |
+| `YouTubeVideoPlayer.kt` | `YouTubeVideoSurface` + standalone `YouTubeVideoPlayer` composable |
+| `YouTubeMiniPlayerContainer.kt` | `YouTubeMiniPlayerState` + swipe-down-to-mini-player `YouTubeMiniPlayerContainer` |
+| `YouTubePlayerSample.kt` | Minimal inline example + full watch-screen / feed / mini-player demo |
+
+## Required Dependencies (`build.gradle.kts`)
+
+```kotlin
+dependencies {
+    // Jetpack Compose + Material 3
+    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+
+    // Media3 ExoPlayer
+    val media3Version = "1.5.1" // Compatible with 1.4.x – 1.11.x
+    implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
+    implementation("androidx.media3:media3-common:$media3Version")
+    // Optional: add for HLS / DASH adaptive streams
+    // implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
+    // implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
+}
+```
+
+## AndroidManifest Configuration
+
+Add `INTERNET` permission (for remote streams) and prevent Activity recreation on fullscreen orientation changes so playback continues uninterrupted:
+
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+
+<activity
+    android:name=".MainActivity"
+    android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+    android:exported="true" />
+```
+
+## Quick Start
+
+### 1. Simple Inline Player
+
+```kotlin
+YouTubeVideoPlayer(
+    videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+    title = "Big Buck Bunny",
+    subtitle = "Blender Foundation",
+    modifier = Modifier
+        .fillMaxWidth()
+        .aspectRatio(16f / 9f),
+)
+```
+
+### 2. Full Swipe-Down Mini-Player + Playlist
+
+```kotlin
+val playerState = rememberYouTubePlayerState(items = playlist)
+val miniPlayerState = rememberYouTubeMiniPlayerState(initialMode = MiniPlayerMode.EXPANDED)
+
+YouTubeMiniPlayerContainer(
+    playerState = playerState,
+    miniPlayerState = miniPlayerState,
+    backgroundContent = { /* Your home feed */ },
+    expandedDetailsContent = { /* Video description & Up Next list */ },
+)
+```
+
+### 3. Custom Quality / Caption Hooks
+
+For adaptive HLS/DASH streams, Media3 automatically discovers available video qualities and subtitle tracks. To provide custom options (for example, switching CDN stream URLs externally):
+
+```kotlin
+val customQualities = listOf(
+    VideoQualityOption.Auto,
+    VideoQualityOption(id = "1080p", label = "1080p HD", height = 1080),
+    VideoQualityOption(id = "720p", label = "720p", height = 720),
+)
+
+val playerState = rememberYouTubePlayerState(
+    items = playlist,
+    customQualities = customQualities,
+)
+
+YouTubeVideoPlayer(
+    state = playerState,
+    onQualitySelected = { quality ->
+        // Switch stream URL or analytics hook
+    },
+    onCaptionSelected = { caption ->
+        // Custom caption selection hook
+    },
+)
+```
