@@ -71,6 +71,13 @@ enum class MiniPlayerMode {
     HIDDEN,
 }
 
+private enum class ContainerVerticalDragMode {
+    NONE,
+    ENTER_FULLSCREEN,
+    EXIT_FULLSCREEN,
+    MINI_PLAYER,
+}
+
 /**
  * State holder driving YouTube's swipe-down-to-mini-player transition.
  */
@@ -243,34 +250,140 @@ fun YouTubeMiniPlayerContainer(
             1f
         }
 
+        val scope = rememberCoroutineScope()
+        val fullscreenSwipeDistancePx = with(density) { 150.dp.toPx() }.coerceAtLeast(1f)
         var lastVerticalDelta by remember { mutableFloatStateOf(0f) }
+        var activeDragMode by remember { mutableStateOf(ContainerVerticalDragMode.NONE) }
 
-        val verticalDragModifier = if (!isFullscreen) {
-            Modifier.pointerInput(maxVerticalTravelPx) {
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        lastVerticalDelta = 0f
-                        if (playerState.isControlsVisible) {
+        val verticalDragModifier = Modifier.pointerInput(
+            isFullscreen,
+            maxVerticalTravelPx,
+            fullscreenSwipeDistancePx,
+            playerState.config.enableSwipeFullscreenGesture,
+        ) {
+            detectVerticalDragGestures(
+                onDragStart = {
+                    lastVerticalDelta = 0f
+                    activeDragMode = ContainerVerticalDragMode.NONE
+                },
+                onDragEnd = {
+                    when (activeDragMode) {
+                        ContainerVerticalDragMode.ENTER_FULLSCREEN -> {
+                            val shouldEnter = playerState.enterFullscreenDragProgress >= ENTER_FULLSCREEN_SWIPE_THRESHOLD ||
+                                (lastVerticalDelta < -18f && playerState.enterFullscreenDragProgress > 0.15f)
+                            if (shouldEnter) {
+                                playerState.enterFullscreen()
+                            } else {
+                                val start = playerState.enterFullscreenDragProgress
+                                scope.launch {
+                                    Animatable(start).animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                    ) {
+                                        playerState.enterFullscreenDragProgress = value
+                                    }
+                                }
+                            }
+                        }
+
+                        ContainerVerticalDragMode.EXIT_FULLSCREEN -> {
+                            val shouldExit = playerState.exitFullscreenDragProgress >= EXIT_FULLSCREEN_SWIPE_THRESHOLD ||
+                                (lastVerticalDelta > 18f && playerState.exitFullscreenDragProgress > 0.15f)
+                            if (shouldExit) {
+                                playerState.exitFullscreen()
+                            } else {
+                                val start = playerState.exitFullscreenDragProgress
+                                scope.launch {
+                                    Animatable(start).animateTo(
+                                        targetValue = 0f,
+                                        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+                                    ) {
+                                        playerState.exitFullscreenDragProgress = value
+                                    }
+                                }
+                            }
+                        }
+
+                        ContainerVerticalDragMode.MINI_PLAYER -> {
+                            miniPlayerState.settleAfterDrag(lastVerticalDelta)
+                        }
+
+                        ContainerVerticalDragMode.NONE -> Unit
+                    }
+                    activeDragMode = ContainerVerticalDragMode.NONE
+                },
+                onDragCancel = {
+                    when (activeDragMode) {
+                        ContainerVerticalDragMode.ENTER_FULLSCREEN -> {
+                            scope.launch {
+                                Animatable(playerState.enterFullscreenDragProgress).animateTo(0f) {
+                                    playerState.enterFullscreenDragProgress = value
+                                }
+                            }
+                        }
+
+                        ContainerVerticalDragMode.EXIT_FULLSCREEN -> {
+                            scope.launch {
+                                Animatable(playerState.exitFullscreenDragProgress).animateTo(0f) {
+                                    playerState.exitFullscreenDragProgress = value
+                                }
+                            }
+                        }
+
+                        ContainerVerticalDragMode.MINI_PLAYER -> miniPlayerState.settleAfterDrag(0f)
+                        ContainerVerticalDragMode.NONE -> Unit
+                    }
+                    activeDragMode = ContainerVerticalDragMode.NONE
+                },
+                onVerticalDrag = { change, dragAmount ->
+                    if (playerState.isScrubbing) return@detectVerticalDragGestures
+                    lastVerticalDelta = dragAmount
+
+                    // Lock gesture mode on first significant vertical movement.
+                    if (activeDragMode == ContainerVerticalDragMode.NONE) {
+                        activeDragMode = when {
+                            isFullscreen && playerState.config.enableSwipeFullscreenGesture && dragAmount > 0f ->
+                                ContainerVerticalDragMode.EXIT_FULLSCREEN
+
+                            !isFullscreen &&
+                                playerState.config.enableSwipeFullscreenGesture &&
+                                miniPlayerState.collapseProgress.value <= 0.01f &&
+                                dragAmount < 0f ->
+                                ContainerVerticalDragMode.ENTER_FULLSCREEN
+
+                            !isFullscreen -> ContainerVerticalDragMode.MINI_PLAYER
+                            else -> ContainerVerticalDragMode.NONE
+                        }
+                        if (activeDragMode != ContainerVerticalDragMode.NONE && playerState.isControlsVisible) {
                             playerState.hideControls()
                         }
-                    },
-                    onDragEnd = {
-                        miniPlayerState.settleAfterDrag(lastVerticalDelta)
-                    },
-                    onDragCancel = {
-                        miniPlayerState.settleAfterDrag(0f)
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (playerState.isScrubbing) return@detectVerticalDragGestures
-                        change.consume()
-                        lastVerticalDelta = dragAmount
-                        val deltaProgress = dragAmount / maxVerticalTravelPx
-                        miniPlayerState.snapProgress(miniPlayerState.collapseProgress.value + deltaProgress)
-                    },
-                )
-            }
-        } else {
-            Modifier
+                    }
+
+                    when (activeDragMode) {
+                        ContainerVerticalDragMode.ENTER_FULLSCREEN -> {
+                            change.consume()
+                            val next = (playerState.enterFullscreenDragProgress + (-dragAmount / fullscreenSwipeDistancePx))
+                                .coerceIn(0f, 1f)
+                            playerState.enterFullscreenDragProgress = next
+                        }
+
+                        ContainerVerticalDragMode.EXIT_FULLSCREEN -> {
+                            change.consume()
+                            val next = (playerState.exitFullscreenDragProgress + (dragAmount / fullscreenSwipeDistancePx))
+                                .coerceIn(0f, 1f)
+                            playerState.exitFullscreenDragProgress = next
+                        }
+
+                        ContainerVerticalDragMode.MINI_PLAYER -> {
+                            change.consume()
+                            val deltaProgress = dragAmount / maxVerticalTravelPx
+                            miniPlayerState.snapProgress(miniPlayerState.collapseProgress.value + deltaProgress)
+                        }
+
+                        ContainerVerticalDragMode.NONE -> Unit
+                    }
+                },
+            )
         }
 
         val horizontalDismissModifier = if (isMiniInteractive) {
@@ -305,15 +418,16 @@ fun YouTubeMiniPlayerContainer(
             )
         }
 
-        // Expanded watch-page surface behind the player & details (fades out as player collapses).
-        if (detailsAlpha > 0.01f) {
+        // Expanded watch-page surface behind the player & details (fades out as player collapses or enters fullscreen).
+        val effectiveDetailsAlpha = (detailsAlpha * (1f - playerState.enterFullscreenDragProgress * 1.4f)).coerceIn(0f, 1f)
+        if (effectiveDetailsAlpha > 0.01f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .offset {
                         IntOffset(0, with(density) { currentTopOffsetDp.roundToPx() })
                     }
-                    .alpha(detailsAlpha)
+                    .alpha(effectiveDetailsAlpha)
                     .background(MaterialTheme.colorScheme.background),
             ) {
                 Box(
@@ -328,7 +442,7 @@ fun YouTubeMiniPlayerContainer(
 
         // Player & Mini-Player Foreground Strip (single mounted PlayerView across all modes)
         val stripSurfaceColor = if (isFullscreen) {
-            Color.Black
+            Color.Transparent
         } else {
             colorLerp(
                 start = Color.Black,
@@ -384,6 +498,7 @@ fun YouTubeMiniPlayerContainer(
                             onCaptionSelected = onCaptionSelected,
                             enableFullscreenHandling = true,
                             enableGestures = isExpandedInteractive,
+                            enableSwipeFullscreen = false,
                             showControlsOverlay = isExpandedInteractive,
                         )
                     }

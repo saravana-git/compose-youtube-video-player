@@ -83,6 +83,18 @@ class YouTubePlayerState(
     var isFullscreen: Boolean by mutableStateOf(false)
         private set
 
+    /**
+     * Normalized progress (`0f..1f`) while the user is swiping UP in portrait to enter fullscreen.
+     */
+    var enterFullscreenDragProgress: Float by mutableFloatStateOf(0f)
+        internal set
+
+    /**
+     * Normalized progress (`0f..1f`) while the user is swiping DOWN in fullscreen to exit fullscreen.
+     */
+    var exitFullscreenDragProgress: Float by mutableFloatStateOf(0f)
+        internal set
+
     var isControlsVisible: Boolean by mutableStateOf(true)
         private set
 
@@ -375,16 +387,22 @@ class YouTubePlayerState(
     }
 
     fun enterFullscreen() {
+        enterFullscreenDragProgress = 0f
+        exitFullscreenDragProgress = 0f
         isFullscreen = true
         notifyUserInteraction()
     }
 
     fun exitFullscreen() {
+        enterFullscreenDragProgress = 0f
+        exitFullscreenDragProgress = 0f
         isFullscreen = false
         notifyUserInteraction()
     }
 
     fun toggleFullscreen() {
+        enterFullscreenDragProgress = 0f
+        exitFullscreenDragProgress = 0f
         isFullscreen = !isFullscreen
         notifyUserInteraction()
     }

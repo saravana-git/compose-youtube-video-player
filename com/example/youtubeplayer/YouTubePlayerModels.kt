@@ -83,6 +83,7 @@ data class YouTubePlayerConfig(
     val playbackSpeedOptions: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f),
     val autoPlay: Boolean = true,
     val pauseOnLifecycleStop: Boolean = true,
+    val enableSwipeFullscreenGesture: Boolean = true,
     val accentColor: Color = Color(0xFFFF0000),
 )
 

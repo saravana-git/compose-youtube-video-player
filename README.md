@@ -4,10 +4,16 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 ## Screenshots
 
-### Swipe-Down Minimize & Swipe-Up Expand Animation
+### Swipe-Up Enter Fullscreen & Swipe-Down Exit Fullscreen Animations
+
+| Swipe Up to Enter Fullscreen | Swipe Down to Exit Fullscreen |
+| :---: | :---: |
+| <img src="docs/screenshots/player_swipe_enter_fullscreen.gif" alt="Swipe Up to Enter Fullscreen" width="260" /> | <img src="docs/screenshots/player_swipe_exit_fullscreen.gif" alt="Swipe Down to Exit Fullscreen" width="460" /> |
+
+### Swipe-Down Minimize & Swipe-Up Expand Mini-Player Animation
 
 <p align="center">
-  <img src="docs/screenshots/player_swipe_transition.gif" alt="Swipe Down to Mini-Player and Swipe Up to Expand Animation" width="320" />
+  <img src="docs/screenshots/player_swipe_transition.gif" alt="Swipe Down to Mini-Player and Swipe Up to Expand Animation" width="280" />
 </p>
 
 ### Player States
@@ -24,7 +30,7 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 - **Core playback & overlay**: Play / Pause / Replay / Retry pill, custom YouTube-red seek bar with buffered progress & floating scrub time preview pill, live `elapsed / total` timestamps, persistent buffering spinner, tap-to-toggle & automatic 3-second control fade-out.
 - **Double-tap ±10s seek**: Left/right double-tap with curved translucent YouTube arc, expanding tap ripple, staggered animated chevrons (`<<<` / `>>>`), and cumulative rapid-tap accumulation (`10s → 20s → 30s`). Center double-tap toggles play/pause.
-- **Fullscreen & immersive mode**: Locks host `Activity` to sensor landscape, hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
+- **Interactive fullscreen enter/exit gestures & immersive mode**: Swipe **up** on the portrait player to lift, zoom, and enter fullscreen; swipe **down** in fullscreen to pull the video away from screen edges with rounded corners and exit back to portrait. Locks host `Activity` to sensor landscape, hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
 - **Settings bottom sheet (Material 3)**: In-sheet sub-menu navigation for **Quality** (Media3 adaptive track discovery or custom quality hooks), **Playback speed** (`0.25x` – `2x` with `Normal`), **Captions** (Media3 text tracks / sidecar WebVTT or custom caption hooks), and **Audio Mute**.
 - **Playlist & Next / Previous**: Built-in Media3 playlist management (`skipToNext`, YouTube-style `skipToPrevious` restart-or-previous) plus optional `onNextClick` / `onPreviousClick` overrides.
 - **Swipe-down mini-player**: Smooth interactive vertical drag from expanded 16:9 player to a docked bottom mini-player (with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states for zero flicker), tap/swipe-up to expand, horizontal swipe or `X` to dismiss, and a 2dp YouTube-red bottom progress strip.
