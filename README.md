@@ -2,6 +2,16 @@
 
 A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video player component built to mirror the mobile YouTube player experience.
 
+## Screenshots
+
+| Expanded Player & Controls | Double-Tap Seek (±10s) | Settings Bottom Sheet | Docked Mini-Player |
+| :---: | :---: | :---: | :---: |
+| ![Expanded Player](docs/screenshots/player_expanded.png) | ![Double-Tap Seek](docs/screenshots/player_double_tap_seek.png) | ![Settings Bottom Sheet](docs/screenshots/player_settings_sheet.png) | ![Docked Mini-Player](docs/screenshots/player_mini.png) |
+
+**Landscape Fullscreen:**
+
+![Fullscreen Landscape Player](docs/screenshots/player_fullscreen.png)
+
 ## Features
 
 - **Core playback & overlay**: Play / Pause / Replay / Retry pill, custom YouTube-red seek bar with buffered progress & floating scrub time preview pill, live `elapsed / total` timestamps, persistent buffering spinner, tap-to-toggle & automatic 3-second control fade-out.

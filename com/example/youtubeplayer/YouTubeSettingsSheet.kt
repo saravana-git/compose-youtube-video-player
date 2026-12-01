@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private enum class SettingsSheetPage {
+internal enum class SettingsSheetPage {
     MAIN,
     QUALITY,
     PLAYBACK_SPEED,
@@ -66,112 +66,129 @@ fun YouTubeSettingsBottomSheet(
     if (!state.isSettingsSheetVisible) return
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var currentPage by remember { mutableStateOf(SettingsSheetPage.MAIN) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 16.dp),
-        ) {
-            when (currentPage) {
-                SettingsSheetPage.MAIN -> {
-                    SettingsMenuItem(
-                        icon = Icons.Rounded.HighQuality,
-                        title = "Quality",
-                        value = state.selectedQuality.label,
-                        onClick = { currentPage = SettingsSheetPage.QUALITY },
-                    )
-                    SettingsMenuItem(
-                        icon = Icons.Rounded.Speed,
-                        title = "Playback speed",
-                        value = formatPlaybackSpeed(state.playbackSpeed),
-                        onClick = { currentPage = SettingsSheetPage.PLAYBACK_SPEED },
-                    )
-                    SettingsMenuItem(
-                        icon = Icons.Rounded.ClosedCaption,
-                        title = "Captions",
-                        value = state.selectedCaption.label,
-                        onClick = { currentPage = SettingsSheetPage.CAPTIONS },
-                    )
-                    SettingsMenuItem(
-                        icon = if (state.isMuted) {
-                            Icons.AutoMirrored.Rounded.VolumeOff
-                        } else {
-                            Icons.AutoMirrored.Rounded.VolumeUp
-                        },
-                        title = "Audio",
-                        value = if (state.isMuted) "Muted" else "On",
-                        showChevron = false,
+        YouTubeSettingsSheetContent(
+            state = state,
+            onDismiss = onDismiss,
+            onQualitySelected = onQualitySelected,
+            onCaptionSelected = onCaptionSelected,
+        )
+    }
+}
+
+@Composable
+internal fun YouTubeSettingsSheetContent(
+    state: YouTubePlayerState,
+    onDismiss: () -> Unit,
+    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
+    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    initialPage: SettingsSheetPage = SettingsSheetPage.MAIN,
+) {
+    var currentPage by remember { mutableStateOf(initialPage) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(bottom = 16.dp),
+    ) {
+        when (currentPage) {
+            SettingsSheetPage.MAIN -> {
+                SettingsMenuItem(
+                    icon = Icons.Rounded.HighQuality,
+                    title = "Quality",
+                    value = state.selectedQuality.label,
+                    onClick = { currentPage = SettingsSheetPage.QUALITY },
+                )
+                SettingsMenuItem(
+                    icon = Icons.Rounded.Speed,
+                    title = "Playback speed",
+                    value = formatPlaybackSpeed(state.playbackSpeed),
+                    onClick = { currentPage = SettingsSheetPage.PLAYBACK_SPEED },
+                )
+                SettingsMenuItem(
+                    icon = Icons.Rounded.ClosedCaption,
+                    title = "Captions",
+                    value = state.selectedCaption.label,
+                    onClick = { currentPage = SettingsSheetPage.CAPTIONS },
+                )
+                SettingsMenuItem(
+                    icon = if (state.isMuted) {
+                        Icons.AutoMirrored.Rounded.VolumeOff
+                    } else {
+                        Icons.AutoMirrored.Rounded.VolumeUp
+                    },
+                    title = "Audio",
+                    value = if (state.isMuted) "Muted" else "On",
+                    showChevron = false,
+                    onClick = {
+                        state.toggleMute()
+                        onDismiss()
+                    },
+                )
+            }
+
+            SettingsSheetPage.QUALITY -> {
+                SettingsSubPageHeader(
+                    title = "Quality",
+                    onBack = { currentPage = SettingsSheetPage.MAIN },
+                )
+                state.availableQualities.forEach { option ->
+                    SettingsSelectableRow(
+                        label = option.label,
+                        selected = option.id == state.selectedQuality.id,
                         onClick = {
-                            state.toggleMute()
+                            state.selectQuality(option, onQualitySelected)
                             onDismiss()
                         },
                     )
                 }
+            }
 
-                SettingsSheetPage.QUALITY -> {
-                    SettingsSubPageHeader(
-                        title = "Quality",
-                        onBack = { currentPage = SettingsSheetPage.MAIN },
+            SettingsSheetPage.PLAYBACK_SPEED -> {
+                SettingsSubPageHeader(
+                    title = "Playback speed",
+                    onBack = { currentPage = SettingsSheetPage.MAIN },
+                )
+                state.config.playbackSpeedOptions.forEach { speed ->
+                    SettingsSelectableRow(
+                        label = formatPlaybackSpeed(speed),
+                        selected = kotlin.math.abs(speed - state.playbackSpeed) < 0.01f,
+                        onClick = {
+                            state.setPlaybackSpeed(speed)
+                            onDismiss()
+                        },
                     )
-                    state.availableQualities.forEach { option ->
-                        SettingsSelectableRow(
-                            label = option.label,
-                            selected = option.id == state.selectedQuality.id,
-                            onClick = {
-                                state.selectQuality(option, onQualitySelected)
-                                onDismiss()
-                            },
-                        )
-                    }
                 }
+            }
 
-                SettingsSheetPage.PLAYBACK_SPEED -> {
-                    SettingsSubPageHeader(
-                        title = "Playback speed",
-                        onBack = { currentPage = SettingsSheetPage.MAIN },
+            SettingsSheetPage.CAPTIONS -> {
+                SettingsSubPageHeader(
+                    title = "Captions",
+                    onBack = { currentPage = SettingsSheetPage.MAIN },
+                )
+                state.availableCaptions.forEach { option ->
+                    SettingsSelectableRow(
+                        label = option.label,
+                        selected = option.id == state.selectedCaption.id,
+                        onClick = {
+                            state.selectCaption(option, onCaptionSelected)
+                            onDismiss()
+                        },
                     )
-                    state.config.playbackSpeedOptions.forEach { speed ->
-                        SettingsSelectableRow(
-                            label = formatPlaybackSpeed(speed),
-                            selected = kotlin.math.abs(speed - state.playbackSpeed) < 0.01f,
-                            onClick = {
-                                state.setPlaybackSpeed(speed)
-                                onDismiss()
-                            },
-                        )
-                    }
                 }
-
-                SettingsSheetPage.CAPTIONS -> {
-                    SettingsSubPageHeader(
-                        title = "Captions",
-                        onBack = { currentPage = SettingsSheetPage.MAIN },
+                if (state.availableCaptions.size == 1) {
+                    Text(
+                        text = "No caption tracks found for this video.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
                     )
-                    state.availableCaptions.forEach { option ->
-                        SettingsSelectableRow(
-                            label = option.label,
-                            selected = option.id == state.selectedCaption.id,
-                            onClick = {
-                                state.selectCaption(option, onCaptionSelected)
-                                onDismiss()
-                            },
-                        )
-                    }
-                    if (state.availableCaptions.size == 1) {
-                        Text(
-                            text = "No caption tracks found for this video.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                        )
-                    }
                 }
             }
         }

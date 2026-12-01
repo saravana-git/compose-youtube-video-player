@@ -199,7 +199,7 @@ fun YouTubeGestureOverlay(
 }
 
 @Composable
-private fun DoubleTapSeekFeedback(
+internal fun DoubleTapSeekFeedback(
     direction: SeekDirection,
     seconds: Int,
     tapOrigin: Offset,
