@@ -13,15 +13,16 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp as colorLerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -192,6 +194,7 @@ fun YouTubeMiniPlayerContainer(
     },
     backgroundContent: @Composable () -> Unit = {},
     expandedDetailsContent: @Composable () -> Unit = {},
+    videoContent: (@Composable (Modifier, Boolean) -> Unit)? = null,
 ) {
     // System Back collapses expanded player into mini-player (fullscreen handler runs with higher priority when fullscreen).
     BackHandler(enabled = miniPlayerState.isExpanded && !playerState.isFullscreen) {
@@ -208,22 +211,27 @@ fun YouTubeMiniPlayerContainer(
 
         val isFullscreen = playerState.isFullscreen
         val density = LocalDensity.current
+        val statusBarTopDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+        val navBarBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+
         val containerHeightDp = maxHeight
         val containerWidthDp = maxWidth
         val expandedVideoHeightDp = containerWidthDp * (9f / 16f)
         val miniVideoWidthDp = miniPlayerHeight * (16f / 9f)
 
         val progress = if (isFullscreen) 0f else miniPlayerState.collapseProgress.value.coerceIn(0f, 1f)
-        val maxVerticalTravelDp = (containerHeightDp - miniPlayerHeight - miniPlayerBottomPadding)
-            .coerceAtLeast(1.dp)
-        val maxVerticalTravelPx = with(density) { maxVerticalTravelDp.toPx() }.coerceAtLeast(1f)
+        val expandedTopDp = if (isFullscreen) 0.dp else statusBarTopDp
+        val miniTopDp = (containerHeightDp - miniPlayerHeight - navBarBottomDp - miniPlayerBottomPadding)
+            .coerceAtLeast(0.dp)
+        val maxVerticalTravelPx = with(density) { (miniTopDp - expandedTopDp).toPx() }.coerceAtLeast(1f)
 
-        val currentTopOffsetDp = if (isFullscreen) 0.dp else lerp(0.dp, maxVerticalTravelDp, progress)
+        val currentTopOffsetDp = if (isFullscreen) 0.dp else lerp(expandedTopDp, miniTopDp, progress)
         val currentVideoWidthDp = if (isFullscreen) containerWidthDp else lerp(containerWidthDp, miniVideoWidthDp, progress)
         val currentVideoHeightDp = if (isFullscreen) containerHeightDp else lerp(expandedVideoHeightDp, miniPlayerHeight, progress)
 
-        val detailsAlpha = if (isFullscreen) 0f else (1f - progress * 2.2f).coerceIn(0f, 1f)
-        val miniBarAlpha = if (isFullscreen) 0f else ((progress - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        val detailsAlpha = if (isFullscreen) 0f else (1f - progress * 3.0f).coerceIn(0f, 1f)
+        val backdropScrimAlpha = if (isFullscreen) 0f else ((1f - progress) * 0.55f).coerceIn(0f, 0.55f)
+        val miniBarAlpha = if (isFullscreen) 0f else ((progress - 0.30f) / 0.55f).coerceIn(0f, 1f)
         val isMiniInteractive = !isFullscreen && progress > 0.85f
         val isExpandedInteractive = isFullscreen || progress < 0.05f
 
@@ -288,6 +296,15 @@ fun YouTubeMiniPlayerContainer(
             Modifier
         }
 
+        // Subtle dimming scrim over Home Feed that clears smoothly as you swipe down
+        if (backdropScrimAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = backdropScrimAlpha)),
+            )
+        }
+
         // Expanded watch-page surface behind the player & details (fades out as player collapses).
         if (detailsAlpha > 0.01f) {
             Box(
@@ -302,8 +319,7 @@ fun YouTubeMiniPlayerContainer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(top = expandedVideoHeightDp),
+                        .padding(top = currentVideoHeightDp),
                 ) {
                     expandedDetailsContent()
                 }
@@ -311,6 +327,16 @@ fun YouTubeMiniPlayerContainer(
         }
 
         // Player & Mini-Player Foreground Strip (single mounted PlayerView across all modes)
+        val stripSurfaceColor = if (isFullscreen) {
+            Color.Black
+        } else {
+            colorLerp(
+                start = Color.Black,
+                stop = MaterialTheme.colorScheme.surface,
+                fraction = (progress * 2.5f).coerceIn(0f, 1f),
+            )
+        }
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -319,13 +345,11 @@ fun YouTubeMiniPlayerContainer(
                     val xPx = if (isMiniInteractive) miniSwipeOffsetX.roundToInt() else 0
                     IntOffset(xPx, yPx)
                 }
-                .then(if (!isFullscreen && isExpandedInteractive) Modifier.statusBarsPadding() else Modifier)
-                .then(if (isMiniInteractive) Modifier.navigationBarsPadding() else Modifier)
                 .alpha(swipeDismissAlpha)
                 .shadow(elevation = if (isFullscreen) 0.dp else lerp(0.dp, 8.dp, progress))
                 .then(verticalDragModifier)
                 .then(horizontalDismissModifier),
-            color = if (!isFullscreen && progress > 0.1f) MaterialTheme.colorScheme.surface else Color.Black,
+            color = stripSurfaceColor,
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -341,22 +365,28 @@ fun YouTubeMiniPlayerContainer(
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Single mounted player across expanded <-> dragging <-> mini <-> fullscreen
-                    YouTubeVideoPlayer(
-                        state = playerState,
-                        modifier = Modifier
-                            .width(currentVideoWidthDp)
-                            .fillMaxHeight(),
-                        showCollapseButton = true,
-                        onCollapseClick = { miniPlayerState.collapse() },
-                        onNextClick = onNextClick,
-                        onPreviousClick = onPreviousClick,
-                        onQualitySelected = onQualitySelected,
-                        onCaptionSelected = onCaptionSelected,
-                        enableFullscreenHandling = true,
-                        enableGestures = isExpandedInteractive,
-                        showControlsOverlay = isExpandedInteractive,
-                    )
+                    val videoModifier = Modifier
+                        .width(currentVideoWidthDp)
+                        .fillMaxHeight()
+
+                    if (videoContent != null) {
+                        videoContent(videoModifier, isExpandedInteractive)
+                    } else {
+                        // Single mounted player across expanded <-> dragging <-> mini <-> fullscreen
+                        YouTubeVideoPlayer(
+                            state = playerState,
+                            modifier = videoModifier,
+                            showCollapseButton = true,
+                            onCollapseClick = { miniPlayerState.collapse() },
+                            onNextClick = onNextClick,
+                            onPreviousClick = onPreviousClick,
+                            onQualitySelected = onQualitySelected,
+                            onCaptionSelected = onCaptionSelected,
+                            enableFullscreenHandling = true,
+                            enableGestures = isExpandedInteractive,
+                            showControlsOverlay = isExpandedInteractive,
+                        )
+                    }
 
                     // Mini-player metadata & quick actions
                     if (miniBarAlpha > 0.01f) {

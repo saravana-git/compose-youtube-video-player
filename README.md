@@ -4,6 +4,14 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 ## Screenshots
 
+### Swipe-Down Minimize & Swipe-Up Expand Animation
+
+<p align="center">
+  <img src="docs/screenshots/player_swipe_transition.gif" alt="Swipe Down to Mini-Player and Swipe Up to Expand Animation" width="320" />
+</p>
+
+### Player States
+
 | Expanded Player & Controls | Double-Tap Seek (±10s) | Settings Bottom Sheet | Docked Mini-Player |
 | :---: | :---: | :---: | :---: |
 | ![Expanded Player](docs/screenshots/player_expanded.png) | ![Double-Tap Seek](docs/screenshots/player_double_tap_seek.png) | ![Settings Bottom Sheet](docs/screenshots/player_settings_sheet.png) | ![Docked Mini-Player](docs/screenshots/player_mini.png) |
