@@ -204,3 +204,54 @@ fun YouTubeWatchScreenSample(
         )
     }
 }
+
+/**
+ * Multi-video playlist screen sample:
+ * - Portrait: video player pinned on top + scrollable playlist underneath
+ * - Fullscreen: vertical swipe up/down (like YouTube Shorts) to jump to next/previous video
+ */
+@Composable
+fun YouTubePlaylistShortsSample(
+    modifier: Modifier = Modifier,
+) {
+    val playlist = remember {
+        listOf(
+            YouTubeVideoItem(
+                id = "bbb",
+                title = "Big Buck Bunny (Open Movie)",
+                subtitle = "Blender Foundation • 1.2M views",
+                mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                durationLabel = "9:56",
+            ),
+            YouTubeVideoItem(
+                id = "elephants",
+                title = "Elephants Dream",
+                subtitle = "Blender Open Movie • 840K views",
+                mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                durationLabel = "10:53",
+            ),
+            YouTubeVideoItem(
+                id = "sintel",
+                title = "Sintel — Fantasy Short Film",
+                subtitle = "Blender Studio • 2.4M views",
+                mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                durationLabel = "14:48",
+            ),
+            YouTubeVideoItem(
+                id = "tears",
+                title = "Tears of Steel",
+                subtitle = "Blender Institute • 1.9M views",
+                mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4",
+                durationLabel = "12:14",
+            ),
+        )
+    }
+
+    YouTubePlaylistPlayerScreen(
+        playlist = playlist,
+        playlistTitle = "Blender Open Movies",
+        fullscreenOrientation = FullscreenOrientation.LANDSCAPE,
+        modifier = modifier,
+    )
+}
+

@@ -4,6 +4,12 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 ## Screenshots
 
+### Multi-Video Playlist Screen & Fullscreen YouTube Shorts-Style Swipe
+
+| Playlist Screen (Top Player + Bottom Playlist) | Fullscreen Shorts-Style Vertical Swipe (Next / Previous) |
+| :---: | :---: |
+| <img src="docs/screenshots/player_playlist_screen.png" alt="Playlist Screen with Top Player and Bottom Playlist" width="260" /> | <img src="docs/screenshots/player_fullscreen_shorts_swipe.gif" alt="Fullscreen YouTube Shorts-Style Vertical Swipe" width="460" /> |
+
 ### Swipe-Up Enter Fullscreen & Swipe-Down Exit Fullscreen Animations
 
 | Swipe Up to Enter Fullscreen | Swipe Down to Exit Fullscreen |
@@ -30,7 +36,8 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 - **Core playback & overlay**: Play / Pause / Replay / Retry pill, custom YouTube-red seek bar with buffered progress & floating scrub time preview pill, live `elapsed / total` timestamps, persistent buffering spinner, tap-to-toggle & automatic 3-second control fade-out.
 - **Double-tap ±10s seek**: Left/right double-tap with curved translucent YouTube arc, expanding tap ripple, staggered animated chevrons (`<<<` / `>>>`), and cumulative rapid-tap accumulation (`10s → 20s → 30s`). Center double-tap toggles play/pause.
-- **Interactive fullscreen enter/exit gestures & immersive mode**: Swipe **up** on the portrait player to lift, zoom, and enter fullscreen; swipe **down** in fullscreen to pull the video away from screen edges with rounded corners and exit back to portrait. Locks host `Activity` to sensor landscape, hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
+- **Interactive fullscreen enter/exit gestures & immersive mode**: Swipe **up** on the portrait player to lift, zoom, and enter fullscreen; swipe **down** in fullscreen to pull the video away from screen edges with rounded corners and exit back to portrait. Locks host `Activity` to sensor landscape (or configurable portrait/unspecified), hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
+- **Multi-video playlist screen with Shorts-style fullscreen swipe**: `YouTubePlaylistPlayerScreen` displays the 16:9 player on top and the scrollable current playlist on the bottom (with active-track highlighting, duration pills, and auto-scroll sync). Entering fullscreen transitions into a full-bleed `VerticalPager` so users can swipe **up/down** like YouTube Shorts to jump between next and previous videos seamlessly.
 - **Settings bottom sheet (Material 3)**: In-sheet sub-menu navigation for **Quality** (Media3 adaptive track discovery or custom quality hooks), **Playback speed** (`0.25x` – `2x` with `Normal`), **Captions** (Media3 text tracks / sidecar WebVTT or custom caption hooks), and **Audio Mute**.
 - **Playlist & Next / Previous**: Built-in Media3 playlist management (`skipToNext`, YouTube-style `skipToPrevious` restart-or-previous) plus optional `onNextClick` / `onPreviousClick` overrides.
 - **Swipe-down mini-player**: Smooth interactive vertical drag from expanded 16:9 player to a docked bottom mini-player (with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states for zero flicker), tap/swipe-up to expand, horizontal swipe or `X` to dismiss, and a 2dp YouTube-red bottom progress strip.
@@ -41,16 +48,17 @@ Drop the `com/example/youtubeplayer/` folder into your app's `src/main/java/` (o
 
 | File | Responsibility |
 | --- | --- |
-| `YouTubePlayerModels.kt` | Data classes (`YouTubeVideoItem`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig`) and formatting/clamping utilities |
+| `YouTubePlayerModels.kt` | Data classes (`YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig`) and formatting/clamping utilities |
 | `YouTubePlayerState.kt` | Media3 `ExoPlayer` wrapper, lifecycle pause/resume, track discovery, progress polling, and controls auto-hide timer |
 | `YouTubeSeekBar.kt` | Custom YouTube-red timeline scrubber (`YouTubeSeekBar`) and 2dp mini progress strip (`YouTubeMiniProgressBar`) |
 | `YouTubeGestureOverlay.kt` | Single-tap toggle and cumulative double-tap ±10s seek with ripple & chevron animation |
 | `YouTubeControlsOverlay.kt` | Top bar, center transport controls, bottom bar, timestamps, and buffering/error states |
 | `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` with Quality, Playback Speed, Captions, and Audio menus |
-| `YouTubeFullscreenHandler.kt` | Landscape orientation lock, immersive system bars, and `BackHandler` |
+| `YouTubeFullscreenHandler.kt` | Configurable orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe visual transforms |
 | `YouTubeVideoPlayer.kt` | `YouTubeVideoSurface` + standalone `YouTubeVideoPlayer` composable |
 | `YouTubeMiniPlayerContainer.kt` | `YouTubeMiniPlayerState` + swipe-down-to-mini-player `YouTubeMiniPlayerContainer` |
-| `YouTubePlayerSample.kt` | Minimal inline example + full watch-screen / feed / mini-player demo |
+| `YouTubePlaylistPlayerScreen.kt` | Multi-video playlist screen (top player + bottom playlist) with YouTube Shorts-style `VerticalPager` in fullscreen |
+| `YouTubePlayerSample.kt` | Minimal inline example, watch-screen mini-player demo, and playlist Shorts demo |
 
 ## Required Dependencies (`build.gradle.kts`)
 
@@ -104,7 +112,17 @@ YouTubeVideoPlayer(
 )
 ```
 
-### 2. Full Swipe-Down Mini-Player + Playlist
+### 2. Multi-Video Playlist Screen with Fullscreen Shorts-Style Swipe
+
+```kotlin
+YouTubePlaylistPlayerScreen(
+    playlist = playlist,
+    playlistTitle = "Blender Open Movies",
+    fullscreenOrientation = FullscreenOrientation.LANDSCAPE, // or FullscreenOrientation.PORTRAIT
+)
+```
+
+### 3. Full Swipe-Down Mini-Player + Playlist
 
 ```kotlin
 val playerState = rememberYouTubePlayerState(items = playlist)
@@ -118,7 +136,7 @@ YouTubeMiniPlayerContainer(
 )
 ```
 
-### 3. Custom Quality / Caption Hooks
+### 4. Custom Quality / Caption Hooks
 
 For adaptive HLS/DASH streams, Media3 automatically discovers available video qualities and subtitle tracks. To provide custom options (for example, switching CDN stream URLs externally):
 

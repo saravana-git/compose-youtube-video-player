@@ -14,10 +14,20 @@ data class YouTubeVideoItem(
     val title: String,
     val subtitle: String = "",
     val mediaUri: String,
+    val durationLabel: String = "",
     val subtitleUri: String? = null,
     val subtitleMimeType: String = MimeTypes.TEXT_VTT,
     val subtitleLanguage: String = "en",
 )
+
+/**
+ * Preferred screen orientation when the player enters fullscreen mode.
+ */
+enum class FullscreenOrientation {
+    LANDSCAPE,
+    PORTRAIT,
+    UNSPECIFIED,
+}
 
 /**
  * Represents a selectable video quality option (either discovered from Media3 tracks

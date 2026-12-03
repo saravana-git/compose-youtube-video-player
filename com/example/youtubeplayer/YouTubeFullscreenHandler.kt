@@ -179,6 +179,7 @@ internal fun YouTubeFullscreenSwipeHintOverlay(
 fun YouTubeFullscreenEffect(
     isFullscreen: Boolean,
     onExitFullscreen: () -> Unit,
+    orientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -187,13 +188,17 @@ fun YouTubeFullscreenEffect(
         onExitFullscreen()
     }
 
-    DisposableEffect(isFullscreen) {
+    DisposableEffect(isFullscreen, orientation) {
         val activity = context.findActivity()
         val window = activity?.window
         val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
         if (isFullscreen && activity != null && window != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            activity.requestedOrientation = when (orientation) {
+                FullscreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                FullscreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                FullscreenOrientation.UNSPECIFIED -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
             val insetsController = WindowCompat.getInsetsController(window, view)
             insetsController.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

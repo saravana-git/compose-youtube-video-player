@@ -95,6 +95,7 @@ fun YouTubeVideoPlayer(
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
     enableFullscreenHandling: Boolean = true,
+    fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,
     enableGestures: Boolean = true,
     enableSwipeFullscreen: Boolean = state.config.enableSwipeFullscreenGesture,
     showControlsOverlay: Boolean = true,
@@ -104,6 +105,7 @@ fun YouTubeVideoPlayer(
         YouTubeFullscreenEffect(
             isFullscreen = state.isFullscreen,
             onExitFullscreen = { state.exitFullscreen() },
+            orientation = fullscreenOrientation,
         )
     }
 
