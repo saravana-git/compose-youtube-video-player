@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -8,12 +8,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,18 +54,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
  * Multi-video playlist player screen mimicking YouTube's Watch Playlist + YouTube Shorts fullscreen experience:
  *
- * - **Portrait mode:** Shows the 16:9 [YouTubeVideoPlayer] pinned at the top (with controls, double-tap ±10s seek,
- *   settings sheet, and swipe-up-to-enter-fullscreen) and the scrollable current playlist underneath with automatic
- *   active-item highlighting and scroll-to-current sync.
- * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] so the user can swipe **up** for the next
- *   video and **down** for the previous video just like YouTube Shorts, with seamless synchronization back to the
- *   playlist and ExoPlayer.
+ * - **Portrait mode:** Shows the 16:9 [YouTubeVideoPlayer] pinned at the top and the scrollable current
+ *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
+ * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) so users can
+ *   swipe **up** for the next video and **down** for the previous video with gapless Media3 queue playback.
  */
 @Composable
 fun YouTubePlaylistPlayerScreen(
@@ -72,14 +72,20 @@ fun YouTubePlaylistPlayerScreen(
     modifier: Modifier = Modifier,
     playlistTitle: String = "Current Playlist",
     initialIndex: Int = 0,
+    config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     playerState: YouTubePlayerState = rememberYouTubePlayerState(
         items = playlist,
         initialIndex = initialIndex,
+        config = config,
     ),
     fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,
     enableFullscreenHandling: Boolean = true,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
+    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
     thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
@@ -111,12 +117,17 @@ fun YouTubePlaylistPlayerScreen(
     }
 
     if (playerState.isFullscreen) {
-        YouTubeFullscreenShortsPager(
+        YouTubeShortsPager(
             items = items,
             playerState = playerState,
+            colors = colors,
             modifier = modifier,
+            onExitFullscreen = { playerState.exitFullscreen() },
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
+            topBarActions = topBarActions,
+            bottomBarActions = bottomBarActions,
+            videoOverlay = videoOverlay,
             fullscreenPreviewContent = fullscreenPreviewContent,
             videoSurfaceOverride = videoSurfaceOverride,
         )
@@ -125,12 +136,196 @@ fun YouTubePlaylistPlayerScreen(
             items = items,
             playlistTitle = playlistTitle,
             playerState = playerState,
+            colors = colors,
             modifier = modifier,
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
+            topBarActions = topBarActions,
+            bottomBarActions = bottomBarActions,
+            videoOverlay = videoOverlay,
             thumbnailContent = thumbnailContent,
             videoSurfaceOverride = videoSurfaceOverride,
         )
+    }
+}
+
+/**
+ * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by an externally supplied [ExoPlayer].
+ *
+ * Host apps can pre-populate `exoPlayer.setMediaSources(queue)` so Media3 automatically pre-buffers
+ * upcoming videos in the background for zero-spinner vertical swiping.
+ */
+@Composable
+fun YouTubeShortsPager(
+    exoPlayer: ExoPlayer,
+    items: List<YouTubeVideoItem>,
+    modifier: Modifier = Modifier,
+    config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    playerState: YouTubePlayerState = rememberYouTubePlayerState(exoPlayer = exoPlayer, config = config),
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    onPageChanged: ((Int) -> Unit)? = null,
+    onExitFullscreen: (() -> Unit)? = null,
+    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
+    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
+    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+) {
+    YouTubeShortsPager(
+        items = items,
+        playerState = playerState,
+        colors = colors,
+        modifier = modifier,
+        onPageChanged = onPageChanged,
+        onExitFullscreen = onExitFullscreen,
+        onQualitySelected = onQualitySelected,
+        onCaptionSelected = onCaptionSelected,
+        topBarActions = topBarActions,
+        bottomBarActions = bottomBarActions,
+        videoOverlay = videoOverlay,
+        fullscreenPreviewContent = fullscreenPreviewContent,
+        videoSurfaceOverride = videoSurfaceOverride,
+    )
+}
+
+@Composable
+internal fun YouTubeShortsPager(
+    items: List<YouTubeVideoItem>,
+    playerState: YouTubePlayerState,
+    modifier: Modifier = Modifier,
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    initialPageOffsetFraction: Float = 0f,
+    onPageChanged: ((Int) -> Unit)? = null,
+    onExitFullscreen: (() -> Unit)? = null,
+    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
+    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
+    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+) {
+    if (items.isEmpty()) return
+
+    val scope = rememberCoroutineScope()
+    val safeInitialPage = playerState.currentIndex.coerceIn(0, items.lastIndex)
+    val pagerState = rememberPagerState(
+        initialPage = safeInitialPage,
+        initialPageOffsetFraction = initialPageOffsetFraction,
+        pageCount = { items.size },
+    )
+
+    LaunchedEffect(pagerState.isScrollInProgress) {
+        if (pagerState.isScrollInProgress && playerState.areControlsVisible) {
+            playerState.hideControls()
+        }
+    }
+
+    LaunchedEffect(pagerState, items.size) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { settledPage ->
+                if (settledPage in items.indices && settledPage != playerState.currentIndex) {
+                    if (onPageChanged != null) {
+                        onPageChanged(settledPage)
+                    } else {
+                        playerState.playItemAt(settledPage)
+                    }
+                }
+            }
+    }
+
+    LaunchedEffect(playerState.currentIndex, items.size) {
+        val target = playerState.currentIndex.coerceIn(0, items.lastIndex)
+        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(target)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        VerticalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            modifier = Modifier.fillMaxSize(),
+        ) { page ->
+            val item = items[page]
+            val isCurrentPage = page == pagerState.currentPage
+
+            if (isCurrentPage) {
+                YouTubeVideoPlayer(
+                    exoPlayer = playerState.exoPlayer,
+                    title = item.title,
+                    subtitle = item.subtitle,
+                    modifier = Modifier.fillMaxSize(),
+                    config = playerState.config,
+                    playerState = playerState,
+                    colors = colors,
+                    currentIndex = page,
+                    queueSize = items.size,
+                    isFullscreen = true,
+                    onPrevious = if (page > 0) {
+                        { scope.launch { pagerState.animateScrollToPage(page - 1) } }
+                    } else {
+                        null
+                    },
+                    onNext = if (page < items.lastIndex) {
+                        { scope.launch { pagerState.animateScrollToPage(page + 1) } }
+                    } else {
+                        null
+                    },
+                    onToggleFullscreen = {
+                        onExitFullscreen?.invoke() ?: playerState.exitFullscreen()
+                    },
+                    onBack = onExitFullscreen ?: { playerState.exitFullscreen() },
+                    topBarActions = topBarActions,
+                    bottomBarActions = bottomBarActions,
+                    videoOverlay = videoOverlay,
+                    onQualitySelected = onQualitySelected,
+                    onCaptionSelected = onCaptionSelected,
+                    enableFullscreenHandling = false,
+                    enableGestures = true,
+                    enableSwipeFullscreen = false,
+                    showControlsOverlay = !pagerState.isScrollInProgress,
+                    videoSurfaceOverride = videoSurfaceOverride?.let { override ->
+                        { mod -> override(item, mod) }
+                    },
+                )
+            } else {
+                if (fullscreenPreviewContent != null) {
+                    fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
+                } else {
+                    DefaultFullscreenShortsPreviewPage(
+                        item = item,
+                        index = page,
+                        total = items.size,
+                        isNext = page > pagerState.currentPage,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        val showIndicator = items.size > 1 && (playerState.areControlsVisible || pagerState.isScrollInProgress)
+        AnimatedVisibility(
+            visible = showIndicator,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 14.dp),
+        ) {
+            ShortsVerticalPageIndicator(
+                currentIndex = pagerState.currentPage,
+                totalCount = items.size,
+                accentColor = colors.accentColor,
+            )
+        }
     }
 }
 
@@ -139,9 +334,13 @@ private fun YouTubePortraitPlaylistLayout(
     items: List<YouTubeVideoItem>,
     playlistTitle: String,
     playerState: YouTubePlayerState,
+    colors: YouTubePlayerColors,
     modifier: Modifier = Modifier,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
+    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
     thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
@@ -149,7 +348,6 @@ private fun YouTubePortraitPlaylistLayout(
         initialFirstVisibleItemIndex = playerState.currentIndex.coerceIn(0, items.lastIndex),
     )
 
-    // Keep the playlist scrolled to the currently playing video (e.g., after swiping in fullscreen).
     LaunchedEffect(playerState.currentIndex, items.size) {
         val target = playerState.currentIndex.coerceIn(0, items.lastIndex)
         listState.animateScrollToItem(target)
@@ -163,22 +361,26 @@ private fun YouTubePortraitPlaylistLayout(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        // Top: 16:9 Video Player (supports swipe-up to enter fullscreen + all YouTube controls)
         YouTubeVideoPlayer(
             state = playerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f),
+            title = currentItem.title,
+            subtitle = currentItem.subtitle,
+            colors = colors,
             enableFullscreenHandling = false,
-            enableSwipeFullscreen = playerState.config.enableSwipeFullscreenGesture,
+            enableSwipeFullscreen = playerState.config.enableVerticalSwipe,
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
+            topBarActions = topBarActions,
+            bottomBarActions = bottomBarActions,
+            videoOverlay = videoOverlay,
             videoSurfaceOverride = videoSurfaceOverride?.let { override ->
                 { mod -> override(currentItem, mod) }
             },
         )
 
-        // Active video details
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -206,7 +408,6 @@ private fun YouTubePortraitPlaylistLayout(
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-        // Playlist header strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -231,7 +432,6 @@ private fun YouTubePortraitPlaylistLayout(
                 modifier = Modifier.weight(1f),
             )
 
-            // Subtle badge hinting at Shorts-style vertical swipe in fullscreen
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -255,7 +455,6 @@ private fun YouTubePortraitPlaylistLayout(
             }
         }
 
-        // Bottom: Scrollable playlist items
         LazyColumn(
             state = listState,
             modifier = Modifier
@@ -273,7 +472,7 @@ private fun YouTubePortraitPlaylistLayout(
                     index = index,
                     item = item,
                     isCurrent = isCurrent,
-                    accentColor = playerState.config.accentColor,
+                    accentColor = colors.accentColor,
                     onClick = { playerState.playItemAt(index) },
                     thumbnailContent = thumbnailContent,
                 )
@@ -305,7 +504,6 @@ private fun PlaylistVideoRow(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Track number or active red play indicator
         Box(
             modifier = Modifier.width(24.dp),
             contentAlignment = Alignment.Center,
@@ -328,7 +526,6 @@ private fun PlaylistVideoRow(
 
         Spacer(modifier = Modifier.width(6.dp))
 
-        // 16:9 Thumbnail with optional duration pill
         Box(
             modifier = Modifier
                 .width(124.dp)
@@ -411,137 +608,6 @@ private fun DefaultPlaylistThumbnail(
             tint = Color.White.copy(alpha = if (isCurrent) 0.95f else 0.55f),
             modifier = Modifier.size(28.dp),
         )
-    }
-}
-
-/**
- * Fullscreen YouTube Shorts-style vertical pager:
- * - Swipe UP to play the next video in the playlist
- * - Swipe DOWN to play the previous video in the playlist
- * - Mounts a single live [YouTubeVideoPlayer] surface on the active page while rendering lightweight
- *   full-bleed preview cards on adjacent pages during drags to avoid ExoPlayer surface contention.
- */
-@Composable
-internal fun YouTubeFullscreenShortsPager(
-    items: List<YouTubeVideoItem>,
-    playerState: YouTubePlayerState,
-    modifier: Modifier = Modifier,
-    initialPageOffsetFraction: Float = 0f,
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
-) {
-    val scope = rememberCoroutineScope()
-    val safeInitialPage = playerState.currentIndex.coerceIn(0, items.lastIndex)
-    val pagerState = rememberPagerState(
-        initialPage = safeInitialPage,
-        initialPageOffsetFraction = initialPageOffsetFraction,
-        pageCount = { items.size },
-    )
-
-    // Hide controls while actively swiping vertically between videos, just like YouTube Shorts.
-    LaunchedEffect(pagerState.isScrollInProgress) {
-        if (pagerState.isScrollInProgress && playerState.isControlsVisible) {
-            playerState.hideControls()
-        }
-    }
-
-    // Sync Shorts vertical swipe -> ExoPlayer playlist index once the page settles.
-    LaunchedEffect(pagerState, items.size) {
-        snapshotFlow { pagerState.settledPage }
-            .distinctUntilChanged()
-            .collect { settledPage ->
-                if (settledPage in items.indices && settledPage != playerState.currentIndex) {
-                    playerState.playItemAt(settledPage)
-                }
-            }
-    }
-
-    // Sync external playlist changes (Next/Prev buttons or auto-advance) -> VerticalPager position.
-    LaunchedEffect(playerState.currentIndex, items.size) {
-        val target = playerState.currentIndex.coerceIn(0, items.lastIndex)
-        if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
-            pagerState.animateScrollToPage(target)
-        }
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black),
-    ) {
-        VerticalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            modifier = Modifier.fillMaxSize(),
-        ) { page ->
-            val item = items[page]
-            val isCurrentPage = page == pagerState.currentPage
-
-            if (isCurrentPage) {
-                YouTubeVideoPlayer(
-                    state = playerState,
-                    modifier = Modifier.fillMaxSize(),
-                    showCollapseButton = true,
-                    onCollapseClick = { playerState.exitFullscreen() },
-                    onNextClick = if (page < items.lastIndex) {
-                        {
-                            scope.launch { pagerState.animateScrollToPage(page + 1) }
-                        }
-                    } else {
-                        null
-                    },
-                    onPreviousClick = if (page > 0) {
-                        {
-                            scope.launch { pagerState.animateScrollToPage(page - 1) }
-                        }
-                    } else {
-                        null
-                    },
-                    onQualitySelected = onQualitySelected,
-                    onCaptionSelected = onCaptionSelected,
-                    enableFullscreenHandling = false,
-                    enableGestures = true,
-                    // Vertical drags in fullscreen playlist mode are owned by VerticalPager for Shorts-style swiping.
-                    enableSwipeFullscreen = false,
-                    showControlsOverlay = !pagerState.isScrollInProgress,
-                    videoSurfaceOverride = videoSurfaceOverride?.let { override ->
-                        { mod -> override(item, mod) }
-                    },
-                )
-            } else {
-                // Incoming / outgoing adjacent page preview during vertical swipe
-                if (fullscreenPreviewContent != null) {
-                    fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
-                } else {
-                    DefaultFullscreenShortsPreviewPage(
-                        item = item,
-                        index = page,
-                        total = items.size,
-                        isNext = page > pagerState.currentPage,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
-            }
-        }
-
-        // Shorts-style vertical page indicator on the right edge (visible when controls show or while swiping)
-        val showIndicator = items.size > 1 && (playerState.isControlsVisible || pagerState.isScrollInProgress)
-        AnimatedVisibility(
-            visible = showIndicator,
-            enter = fadeIn(tween(150)),
-            exit = fadeOut(tween(220)),
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp),
-        ) {
-            ShortsVerticalPageIndicator(
-                currentIndex = pagerState.currentPage,
-                totalCount = items.size,
-                accentColor = playerState.config.accentColor,
-            )
-        }
     }
 }
 

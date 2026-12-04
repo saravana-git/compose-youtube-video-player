@@ -1,7 +1,6 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.graphics.Color
 import androidx.media3.common.MimeTypes
 import java.util.Locale
 
@@ -83,18 +82,20 @@ enum class SeekDirection {
 }
 
 /**
- * Visual and behavioural configuration for [YouTubeVideoPlayer].
+ * Behavioural and gesture configuration for [YouTubeVideoPlayer].
  */
 @Immutable
 data class YouTubePlayerConfig(
-    val controlsAutoHideTimeoutMs: Long = 3_000L,
-    val doubleTapSeekMs: Long = 10_000L,
+    val autoHideControlsTimeoutMs: Long = 3_000L,
+    val seekStepMs: Long = 10_000L,
+    val enableDoubleTapSeek: Boolean = true,
+    val enableVerticalSwipe: Boolean = true,
+    val swipeThresholdDp: Float = 60f,
+    val defaultSpeed: Float = 1.0f,
     val doubleTapContinuationWindowMs: Long = 750L,
     val playbackSpeedOptions: List<Float> = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f),
     val autoPlay: Boolean = true,
     val pauseOnLifecycleStop: Boolean = true,
-    val enableSwipeFullscreenGesture: Boolean = true,
-    val accentColor: Color = Color(0xFFFF0000),
 )
 
 /**

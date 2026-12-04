@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -9,9 +9,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -89,9 +91,6 @@ class YouTubeMiniPlayerState(
     var mode: MiniPlayerMode by mutableStateOf(initialMode)
         private set
 
-    /**
-     * Normalized transition progress: `0f` = fully expanded, `1f` = docked mini-player.
-     */
     val collapseProgress = Animatable(if (initialMode == MiniPlayerMode.MINI) 1f else 0f)
 
     val isVisible: Boolean
@@ -178,23 +177,26 @@ fun rememberYouTubeMiniPlayerState(
 
 /**
  * Full YouTube-style watch screen container supporting:
- * - Interactive vertical swipe down from the video player to collapse into a bottom mini-player
+ * - Swipe DOWN to collapse into a bottom mini-player, swipe UP from expanded to enter fullscreen,
+ *   and swipe DOWN from fullscreen to exit back to portrait
  * - Single mounted [PlayerView] across expanded, dragging, mini-player, and fullscreen states (zero flicker)
- * - Mini-player bar with live 16:9 video preview, title/subtitle, play/pause/replay, close button, and 2dp red progress strip
- * - Tap or swipe up on the mini-player to re-expand; horizontal swipe on the mini-player to dismiss
- * - System Back button collapses expanded player to mini-player (after exiting fullscreen if active)
+ * - Customizable [YouTubePlayerColors] and slot APIs ([topBarActions], [bottomBarActions], [videoOverlay])
  */
 @Composable
 fun YouTubeMiniPlayerContainer(
     playerState: YouTubePlayerState,
     modifier: Modifier = Modifier,
     miniPlayerState: YouTubeMiniPlayerState = rememberYouTubeMiniPlayerState(),
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     miniPlayerHeight: Dp = 64.dp,
     miniPlayerBottomPadding: Dp = 0.dp,
     onNextClick: (() -> Unit)? = null,
     onPreviousClick: (() -> Unit)? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
+    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
     onCloseMiniPlayer: () -> Unit = {
         playerState.pause()
         miniPlayerState.dismiss()
@@ -203,13 +205,11 @@ fun YouTubeMiniPlayerContainer(
     expandedDetailsContent: @Composable () -> Unit = {},
     videoContent: (@Composable (Modifier, Boolean) -> Unit)? = null,
 ) {
-    // System Back collapses expanded player into mini-player (fullscreen handler runs with higher priority when fullscreen).
     BackHandler(enabled = miniPlayerState.isExpanded && !playerState.isFullscreen) {
         miniPlayerState.collapse()
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // Underlying screen (e.g., Home / Feed) visible behind mini-player and while dragging down.
         backgroundContent()
 
         if (!miniPlayerState.isVisible) {
@@ -242,7 +242,6 @@ fun YouTubeMiniPlayerContainer(
         val isMiniInteractive = !isFullscreen && progress > 0.85f
         val isExpandedInteractive = isFullscreen || progress < 0.05f
 
-        // Horizontal swipe-to-dismiss state for mini-player mode.
         var miniSwipeOffsetX by remember { mutableFloatStateOf(0f) }
         val swipeDismissAlpha = if (isMiniInteractive) {
             (1f - abs(miniSwipeOffsetX) / with(density) { 200.dp.toPx() }).coerceIn(0.25f, 1f)
@@ -251,7 +250,9 @@ fun YouTubeMiniPlayerContainer(
         }
 
         val scope = rememberCoroutineScope()
-        val fullscreenSwipeDistancePx = with(density) { 150.dp.toPx() }.coerceAtLeast(1f)
+        val fullscreenSwipeDistancePx = with(density) {
+            (playerState.config.swipeThresholdDp.coerceAtLeast(24f) / ENTER_FULLSCREEN_SWIPE_THRESHOLD).dp.toPx()
+        }.coerceAtLeast(1f)
         var lastVerticalDelta by remember { mutableFloatStateOf(0f) }
         var activeDragMode by remember { mutableStateOf(ContainerVerticalDragMode.NONE) }
 
@@ -259,7 +260,7 @@ fun YouTubeMiniPlayerContainer(
             isFullscreen,
             maxVerticalTravelPx,
             fullscreenSwipeDistancePx,
-            playerState.config.enableSwipeFullscreenGesture,
+            playerState.config.enableVerticalSwipe,
         ) {
             detectVerticalDragGestures(
                 onDragStart = {
@@ -339,14 +340,13 @@ fun YouTubeMiniPlayerContainer(
                     if (playerState.isScrubbing) return@detectVerticalDragGestures
                     lastVerticalDelta = dragAmount
 
-                    // Lock gesture mode on first significant vertical movement.
                     if (activeDragMode == ContainerVerticalDragMode.NONE) {
                         activeDragMode = when {
-                            isFullscreen && playerState.config.enableSwipeFullscreenGesture && dragAmount > 0f ->
+                            isFullscreen && playerState.config.enableVerticalSwipe && dragAmount > 0f ->
                                 ContainerVerticalDragMode.EXIT_FULLSCREEN
 
                             !isFullscreen &&
-                                playerState.config.enableSwipeFullscreenGesture &&
+                                playerState.config.enableVerticalSwipe &&
                                 miniPlayerState.collapseProgress.value <= 0.01f &&
                                 dragAmount < 0f ->
                                 ContainerVerticalDragMode.ENTER_FULLSCREEN
@@ -354,7 +354,7 @@ fun YouTubeMiniPlayerContainer(
                             !isFullscreen -> ContainerVerticalDragMode.MINI_PLAYER
                             else -> ContainerVerticalDragMode.NONE
                         }
-                        if (activeDragMode != ContainerVerticalDragMode.NONE && playerState.isControlsVisible) {
+                        if (activeDragMode != ContainerVerticalDragMode.NONE && playerState.areControlsVisible) {
                             playerState.hideControls()
                         }
                     }
@@ -409,7 +409,6 @@ fun YouTubeMiniPlayerContainer(
             Modifier
         }
 
-        // Subtle dimming scrim over Home Feed that clears smoothly as you swipe down
         if (backdropScrimAlpha > 0.01f) {
             Box(
                 modifier = Modifier
@@ -418,7 +417,6 @@ fun YouTubeMiniPlayerContainer(
             )
         }
 
-        // Expanded watch-page surface behind the player & details (fades out as player collapses or enters fullscreen).
         val effectiveDetailsAlpha = (detailsAlpha * (1f - playerState.enterFullscreenDragProgress * 1.4f)).coerceIn(0f, 1f)
         if (effectiveDetailsAlpha > 0.01f) {
             Box(
@@ -440,7 +438,6 @@ fun YouTubeMiniPlayerContainer(
             }
         }
 
-        // Player & Mini-Player Foreground Strip (single mounted PlayerView across all modes)
         val stripSurfaceColor = if (isFullscreen) {
             Color.Transparent
         } else {
@@ -486,16 +483,19 @@ fun YouTubeMiniPlayerContainer(
                     if (videoContent != null) {
                         videoContent(videoModifier, isExpandedInteractive)
                     } else {
-                        // Single mounted player across expanded <-> dragging <-> mini <-> fullscreen
                         YouTubeVideoPlayer(
                             state = playerState,
                             modifier = videoModifier,
+                            colors = colors,
                             showCollapseButton = true,
                             onCollapseClick = { miniPlayerState.collapse() },
                             onNextClick = onNextClick,
                             onPreviousClick = onPreviousClick,
                             onQualitySelected = onQualitySelected,
                             onCaptionSelected = onCaptionSelected,
+                            topBarActions = topBarActions,
+                            bottomBarActions = bottomBarActions,
+                            videoOverlay = videoOverlay,
                             enableFullscreenHandling = true,
                             enableGestures = isExpandedInteractive,
                             enableSwipeFullscreen = false,
@@ -503,7 +503,6 @@ fun YouTubeMiniPlayerContainer(
                         )
                     }
 
-                    // Mini-player metadata & quick actions
                     if (miniBarAlpha > 0.01f) {
                         Row(
                             modifier = Modifier
@@ -513,9 +512,7 @@ fun YouTubeMiniPlayerContainer(
                                 .padding(start = 10.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = playerState.currentVideo?.title.orEmpty(),
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -568,13 +565,12 @@ fun YouTubeMiniPlayerContainer(
                     }
                 }
 
-                // Thin YouTube-red progress strip along the bottom edge of the mini-player
                 if (miniBarAlpha > 0.01f) {
                     YouTubeMiniProgressBar(
                         currentPositionMs = playerState.currentPositionMs,
                         bufferedPositionMs = playerState.bufferedPositionMs,
                         durationMs = playerState.durationMs,
-                        accentColor = playerState.config.accentColor,
+                        colors = colors,
                         modifier = Modifier.alpha(miniBarAlpha),
                     )
                 }

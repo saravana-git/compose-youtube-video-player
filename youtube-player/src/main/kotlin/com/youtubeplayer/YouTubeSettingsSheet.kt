@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -102,7 +102,7 @@ internal fun YouTubeSettingsSheetContent(
                 SettingsMenuItem(
                     icon = Icons.Rounded.HighQuality,
                     title = "Quality",
-                    value = state.selectedQuality.label,
+                    value = state.currentQuality.label,
                     onClick = { currentPage = SettingsSheetPage.QUALITY },
                 )
                 SettingsMenuItem(
@@ -114,7 +114,7 @@ internal fun YouTubeSettingsSheetContent(
                 SettingsMenuItem(
                     icon = Icons.Rounded.ClosedCaption,
                     title = "Captions",
-                    value = state.selectedCaption.label,
+                    value = state.currentCaption.label,
                     onClick = { currentPage = SettingsSheetPage.CAPTIONS },
                 )
                 SettingsMenuItem(
@@ -141,7 +141,7 @@ internal fun YouTubeSettingsSheetContent(
                 state.availableQualities.forEach { option ->
                     SettingsSelectableRow(
                         label = option.label,
-                        selected = option.id == state.selectedQuality.id,
+                        selected = option.id == state.currentQuality.id,
                         onClick = {
                             state.selectQuality(option, onQualitySelected)
                             onDismiss()
@@ -160,7 +160,7 @@ internal fun YouTubeSettingsSheetContent(
                         label = formatPlaybackSpeed(speed),
                         selected = kotlin.math.abs(speed - state.playbackSpeed) < 0.01f,
                         onClick = {
-                            state.setPlaybackSpeed(speed)
+                            state.setSpeed(speed)
                             onDismiss()
                         },
                     )
@@ -175,7 +175,7 @@ internal fun YouTubeSettingsSheetContent(
                 state.availableCaptions.forEach { option ->
                     SettingsSelectableRow(
                         label = option.label,
-                        selected = option.id == state.selectedCaption.id,
+                        selected = option.id == state.currentCaption.id,
                         onClick = {
                             state.selectCaption(option, onCaptionSelected)
                             onDismiss()

@@ -1,7 +1,9 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,22 +12,139 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.media3.exoplayer.ExoPlayer
 
 /**
- * Minimal standalone usage: drops a 16:9 YouTube-style video player into any Compose layout.
+ * Primary API sample: host app injects its own [ExoPlayer], custom [YouTubePlayerColors],
+ * controlled fullscreen/queue callbacks, and custom Composable slots ([topBarActions],
+ * [bottomBarActions], and [videoOverlay]).
+ */
+@Composable
+fun ExternalExoPlayerSample(
+    exoPlayer: ExoPlayer,
+    modifier: Modifier = Modifier,
+) {
+    var isFullscreen by remember { mutableStateOf(false) }
+    var currentIndex by remember { mutableIntStateOf(0) }
+    val queueSize = maxOf(exoPlayer.mediaItemCount, 1)
+
+    val playerState = rememberYouTubePlayerState(
+        exoPlayer = exoPlayer,
+        config = YouTubePlayerConfig(
+            autoHideControlsTimeoutMs = 3_000L,
+            seekStepMs = 10_000L,
+            enableDoubleTapSeek = true,
+            enableVerticalSwipe = true,
+            swipeThresholdDp = 60f,
+            defaultSpeed = 1.0f,
+        ),
+    )
+
+    YouTubeVideoPlayer(
+        exoPlayer = exoPlayer,
+        title = "Custom Authenticated Stream",
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(16f / 9f),
+        playerState = playerState,
+        colors = YouTubePlayerDefaults.colors(
+            accentColor = Color(0xFFFF0000),
+        ),
+        currentIndex = currentIndex,
+        queueSize = queueSize,
+        isFullscreen = isFullscreen,
+        onPrevious = {
+            if (currentIndex > 0) {
+                currentIndex--
+                exoPlayer.seekTo(currentIndex, 0L)
+            }
+        },
+        onNext = {
+            if (currentIndex < queueSize - 1) {
+                currentIndex++
+                exoPlayer.seekTo(currentIndex, 0L)
+            }
+        },
+        onToggleFullscreen = { target -> isFullscreen = target },
+        onBack = { isFullscreen = false },
+        topBarActions = {
+            IconButton(onClick = { /* Cast or custom action */ }) {
+                Icon(
+                    imageVector = Icons.Rounded.Cast,
+                    contentDescription = "Cast",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            IconButton(onClick = { /* Favorite action */ }) {
+                Icon(
+                    imageVector = Icons.Rounded.FavoriteBorder,
+                    contentDescription = "Favorite",
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        },
+        bottomBarActions = {
+            Box(
+                modifier = Modifier
+                    .padding(end = 6.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.White.copy(alpha = 0.2f))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            ) {
+                Text(
+                    text = "HD",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        },
+        videoOverlay = {
+            Text(
+                text = "PREVIEW",
+                color = Color.White.copy(alpha = 0.35f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 48.dp, end = 12.dp),
+            )
+        },
+    )
+}
+
+/**
+ * Convenience overload sample: drops a 16:9 YouTube-style video player into any Compose layout.
  */
 @Composable
 fun SimpleInlineYouTubePlayerSample(
@@ -44,11 +163,7 @@ fun SimpleInlineYouTubePlayerSample(
 }
 
 /**
- * Full YouTube-style watch experience sample:
- * - Playlist with Next / Previous navigation
- * - Swipe-down mini-player over a scrollable home feed
- * - Expanded video details & interactive "Up Next" queue
- * - Custom quality/caption hook examples (Media3 auto-discovers adaptive HLS/DASH tracks automatically when null)
+ * Full YouTube-style watch experience sample with swipe-down mini-player and home feed.
  */
 @Composable
 fun YouTubeWatchScreenSample(
@@ -61,18 +176,21 @@ fun YouTubeWatchScreenSample(
                 title = "Big Buck Bunny (Open Movie)",
                 subtitle = "Blender Foundation • 1.2M views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                durationLabel = "9:56",
             ),
             YouTubeVideoItem(
                 id = "elephants",
                 title = "Elephants Dream",
                 subtitle = "Blender Open Movie • 840K views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                durationLabel = "10:53",
             ),
             YouTubeVideoItem(
                 id = "sintel",
                 title = "Sintel — Fantasy Short Film",
                 subtitle = "Blender Studio • 2.4M views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                durationLabel = "14:48",
             ),
         )
     }
@@ -80,8 +198,8 @@ fun YouTubeWatchScreenSample(
     val playerState = rememberYouTubePlayerState(
         items = samplePlaylist,
         config = YouTubePlayerConfig(
-            controlsAutoHideTimeoutMs = 3_000L,
-            doubleTapSeekMs = 10_000L,
+            autoHideControlsTimeoutMs = 3_000L,
+            seekStepMs = 10_000L,
             autoPlay = true,
         ),
     )
@@ -98,7 +216,6 @@ fun YouTubeWatchScreenSample(
             playerState = playerState,
             miniPlayerState = miniPlayerState,
             backgroundContent = {
-                // Home Feed visible behind the mini-player when collapsed
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -112,11 +229,6 @@ fun YouTubeWatchScreenSample(
                             text = "Home Feed",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "Tap any video to open the player, or tap the mini-player to re-expand.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     itemsIndexed(samplePlaylist) { index, item ->
@@ -147,7 +259,6 @@ fun YouTubeWatchScreenSample(
                 }
             },
             expandedDetailsContent = {
-                // Watch screen details & Up Next queue shown below the expanded player
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -254,4 +365,3 @@ fun YouTubePlaylistShortsSample(
         modifier = modifier,
     )
 }
-

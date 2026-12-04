@@ -1,6 +1,7 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
@@ -23,19 +25,27 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
- * State holder and controller wrapping a Media3 [ExoPlayer] instance with
- * YouTube-style playback, playlist, controls auto-hide, track selection, and fullscreen state.
+ * Reactive state holder and telemetry controller wrapping a Media3 [ExoPlayer] instance.
+ *
+ * Designed for inversion of control: host apps can construct and own [exoPlayer] (for custom
+ * `DataSource.Factory` auth, codecs, DRM, PiP, or MediaSession) and pass it via
+ * [rememberYouTubePlayerState].
  */
 @Stable
 class YouTubePlayerState(
     val exoPlayer: ExoPlayer,
     val config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    private val ownsPlayer: Boolean = true,
+    private val coroutineScope: CoroutineScope? = null,
+    private val ownsPlayer: Boolean = false,
 ) {
     var playlist: List<YouTubeVideoItem> by mutableStateOf(emptyList())
         private set
@@ -47,12 +57,12 @@ class YouTubePlayerState(
         get() = playlist.getOrNull(currentIndex)
 
     val hasNext: Boolean
-        get() = currentIndex < playlist.lastIndex
+        get() = currentIndex < playlist.lastIndex || exoPlayer.hasNextMediaItem()
 
     val hasPrevious: Boolean
-        get() = currentIndex > 0
+        get() = currentIndex > 0 || exoPlayer.hasPreviousMediaItem()
 
-    var isPlaying: Boolean by mutableStateOf(false)
+    var isPlaying: Boolean by mutableStateOf(exoPlayer.isPlaying)
         internal set
 
     var isBuffering: Boolean by mutableStateOf(false)
@@ -67,18 +77,21 @@ class YouTubePlayerState(
     var currentPositionMs: Long by mutableLongStateOf(0L)
         internal set
 
-    var bufferedPositionMs: Long by mutableLongStateOf(0L)
-        internal set
-
     var durationMs: Long by mutableLongStateOf(0L)
         internal set
 
-    var playbackSpeed: Float by mutableFloatStateOf(1.0f)
+    var bufferedPositionMs: Long by mutableLongStateOf(0L)
+        internal set
+
+    var playbackSpeed: Float by mutableFloatStateOf(config.defaultSpeed)
         internal set
 
     private var _isMuted: Boolean by mutableStateOf(false)
     val isMuted: Boolean
         get() = _isMuted
+
+    var areControlsVisible: Boolean by mutableStateOf(true)
+        private set
 
     var isFullscreen: Boolean by mutableStateOf(false)
         private set
@@ -95,29 +108,26 @@ class YouTubePlayerState(
     var exitFullscreenDragProgress: Float by mutableFloatStateOf(0f)
         internal set
 
-    var isControlsVisible: Boolean by mutableStateOf(true)
-        private set
-
     var isScrubbing: Boolean by mutableStateOf(false)
         internal set
 
     var isSettingsSheetVisible: Boolean by mutableStateOf(false)
         private set
 
+    var currentQuality: VideoQualityOption by mutableStateOf(VideoQualityOption.Auto)
+        private set
+
     var availableQualities: List<VideoQualityOption> by mutableStateOf(listOf(VideoQualityOption.Auto))
         private set
 
-    var selectedQuality: VideoQualityOption by mutableStateOf(VideoQualityOption.Auto)
+    var currentCaption: CaptionTrackOption by mutableStateOf(CaptionTrackOption.Off)
         private set
 
     var availableCaptions: List<CaptionTrackOption> by mutableStateOf(listOf(CaptionTrackOption.Off))
         private set
 
-    var selectedCaption: CaptionTrackOption by mutableStateOf(CaptionTrackOption.Off)
-        private set
-
     val captionsEnabled: Boolean
-        get() = !selectedCaption.isOff
+        get() = !currentCaption.isOff
 
     internal var interactionNonce: Int by mutableIntStateOf(0)
         private set
@@ -128,7 +138,7 @@ class YouTubePlayerState(
     private var lastSelectedCaption: CaptionTrackOption? = null
 
     /**
-     * Loads a new playlist into the underlying [ExoPlayer].
+     * Loads a playlist into [exoPlayer] and prepares gapless playback.
      */
     fun setPlaylist(
         items: List<YouTubeVideoItem>,
@@ -153,16 +163,20 @@ class YouTubePlayerState(
     }
 
     /**
-     * Plays a specific video index within the current [playlist].
+     * Switches playback to [index] without re-preparing an already-buffered Media3 queue
+     * (preserving gapless pre-buffering for Shorts/queue swipes).
      */
     fun playItemAt(index: Int, playWhenReady: Boolean = true) {
-        if (index !in playlist.indices) return
+        val count = if (playlist.isNotEmpty()) playlist.size else exoPlayer.mediaItemCount
+        if (index !in 0 until count) return
         currentIndex = index
         errorMessage = null
         isEnded = false
         exoPlayer.seekTo(index, 0L)
         exoPlayer.playWhenReady = playWhenReady
-        exoPlayer.prepare()
+        if (exoPlayer.playbackState == Player.STATE_IDLE) {
+            exoPlayer.prepare()
+        }
         notifyUserInteraction()
     }
 
@@ -232,45 +246,54 @@ class YouTubePlayerState(
         return target
     }
 
-    /**
-     * Skips to the next item in [playlist] when available.
-     */
     fun skipToNext(): Boolean {
-        if (!hasNext) return false
-        playItemAt(currentIndex + 1)
-        return true
+        if (currentIndex < playlist.lastIndex) {
+            playItemAt(currentIndex + 1)
+            return true
+        }
+        if (exoPlayer.hasNextMediaItem()) {
+            exoPlayer.seekToNextMediaItem()
+            notifyUserInteraction()
+            return true
+        }
+        return false
     }
 
-    /**
-     * Mirrors YouTube's previous-track behaviour:
-     * - If there is a previous item and the player is within the first 3 seconds, goes to the previous item.
-     * - If the player is past 3 seconds and there is no previous item (or user wants restart), restarts at 0:00.
-     * - If there is a previous item, skips to it cleanly when [restartThresholdMs] is exceeded or directly.
-     */
     fun skipToPrevious(restartThresholdMs: Long = 3_000L): Boolean {
-        if (hasPrevious && exoPlayer.currentPosition <= restartThresholdMs) {
-            playItemAt(currentIndex - 1)
+        val canGoPrevItem = currentIndex > 0 || exoPlayer.hasPreviousMediaItem()
+        if (canGoPrevItem && exoPlayer.currentPosition <= restartThresholdMs) {
+            if (currentIndex > 0) {
+                playItemAt(currentIndex - 1)
+            } else {
+                exoPlayer.seekToPreviousMediaItem()
+                notifyUserInteraction()
+            }
             return true
         }
         if (exoPlayer.currentPosition > restartThresholdMs) {
             seekTo(0L)
             return true
         }
-        if (hasPrevious) {
-            playItemAt(currentIndex - 1)
+        if (canGoPrevItem) {
+            if (currentIndex > 0) {
+                playItemAt(currentIndex - 1)
+            } else {
+                exoPlayer.seekToPreviousMediaItem()
+                notifyUserInteraction()
+            }
             return true
         }
         return false
     }
 
-    fun setPlaybackSpeed(speed: Float) {
+    fun setSpeed(speed: Float) {
         val safeSpeed = speed.coerceIn(0.25f, 4.0f)
         playbackSpeed = safeSpeed
         exoPlayer.setPlaybackSpeed(safeSpeed)
         notifyUserInteraction()
     }
 
-    fun setMuted(muted: Boolean) {
+    fun toggleMute(muted: Boolean) {
         if (muted == _isMuted) return
         if (muted) {
             val currentVol = exoPlayer.volume
@@ -284,33 +307,33 @@ class YouTubePlayerState(
         notifyUserInteraction()
     }
 
-    fun toggleMute() = setMuted(!isMuted)
+    fun toggleMute() = toggleMute(!_isMuted)
 
     /**
      * Selects a video quality option. Applies a Media3 [TrackSelectionOverride] for
-     * player-discovered tracks and always notifies [customHandler] when provided.
+     * player-discovered tracks and always invokes [customHandler] when supplied.
      */
     fun selectQuality(
-        option: VideoQualityOption,
+        quality: VideoQualityOption,
         customHandler: ((VideoQualityOption) -> Unit)? = null,
     ) {
-        selectedQuality = option
+        currentQuality = quality
         if (customQualitiesOverride == null) {
             val paramsBuilder = exoPlayer.trackSelectionParameters.buildUpon()
-            if (option.isAuto) {
+            if (quality.isAuto) {
                 paramsBuilder.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             } else {
                 val trackGroups = exoPlayer.currentTracks.groups
-                val group = trackGroups.getOrNull(option.groupIndex)
-                if (group != null && option.trackIndex in 0 until group.length) {
+                val group = trackGroups.getOrNull(quality.groupIndex)
+                if (group != null && quality.trackIndex in 0 until group.length) {
                     paramsBuilder.setOverrideForType(
-                        TrackSelectionOverride(group.mediaTrackGroup, listOf(option.trackIndex)),
+                        TrackSelectionOverride(group.mediaTrackGroup, listOf(quality.trackIndex)),
                     )
                 }
             }
             exoPlayer.trackSelectionParameters = paramsBuilder.build()
         }
-        customHandler?.invoke(option)
+        customHandler?.invoke(quality)
         notifyUserInteraction()
     }
 
@@ -322,7 +345,7 @@ class YouTubePlayerState(
         option: CaptionTrackOption,
         customHandler: ((CaptionTrackOption) -> Unit)? = null,
     ) {
-        selectedCaption = option
+        currentCaption = option
         if (!option.isOff) {
             lastSelectedCaption = option
         }
@@ -348,9 +371,6 @@ class YouTubePlayerState(
         notifyUserInteraction()
     }
 
-    /**
-     * Quick toggle used by the top-bar CC icon button.
-     */
     fun toggleCaptions(customHandler: ((CaptionTrackOption) -> Unit)? = null) {
         if (captionsEnabled) {
             selectCaption(CaptionTrackOption.Off, customHandler)
@@ -366,16 +386,16 @@ class YouTubePlayerState(
     }
 
     fun showControls() {
-        isControlsVisible = true
+        areControlsVisible = true
         notifyUserInteraction()
     }
 
     fun hideControls() {
-        isControlsVisible = false
+        areControlsVisible = false
     }
 
     fun toggleControls() {
-        if (isControlsVisible) {
+        if (areControlsVisible) {
             hideControls()
         } else {
             showControls()
@@ -427,15 +447,15 @@ class YouTubePlayerState(
         if (qualities != null) {
             val merged = if (qualities.any { it.isAuto }) qualities else listOf(VideoQualityOption.Auto) + qualities
             availableQualities = merged
-            if (merged.none { it.id == selectedQuality.id }) {
-                selectedQuality = merged.first()
+            if (merged.none { it.id == currentQuality.id }) {
+                currentQuality = merged.first()
             }
         }
         if (captions != null) {
             val merged = if (captions.any { it.isOff }) captions else listOf(CaptionTrackOption.Off) + captions
             availableCaptions = merged
-            if (merged.none { it.id == selectedCaption.id }) {
-                selectedCaption = CaptionTrackOption.Off
+            if (merged.none { it.id == currentCaption.id }) {
+                currentCaption = CaptionTrackOption.Off
             }
         }
     }
@@ -451,8 +471,8 @@ class YouTubePlayerState(
 
     internal fun syncMediaItemIndex() {
         val playerIndex = exoPlayer.currentMediaItemIndex
-        if (playerIndex in playlist.indices) {
-            currentIndex = playerIndex
+        if (playlist.isEmpty() || playerIndex in playlist.indices) {
+            currentIndex = playerIndex.coerceAtLeast(0)
         }
     }
 
@@ -482,8 +502,8 @@ class YouTubePlayerState(
             }
             discoveredQualities.sortByDescending { it.height ?: 0 }
             availableQualities = listOf(VideoQualityOption.Auto) + discoveredQualities
-            if (availableQualities.none { it.id == selectedQuality.id }) {
-                selectedQuality = VideoQualityOption.Auto
+            if (availableQualities.none { it.id == currentQuality.id }) {
+                currentQuality = VideoQualityOption.Auto
             }
         }
 
@@ -519,7 +539,7 @@ class YouTubePlayerState(
                 }
             }
             availableCaptions = listOf(CaptionTrackOption.Off) + discoveredCaptions
-            selectedCaption = activeCaption
+            currentCaption = activeCaption
         }
     }
 
@@ -548,46 +568,112 @@ private fun YouTubeVideoItem.toMediaItem(): MediaItem {
 }
 
 /**
- * Creates and remembers a [YouTubePlayerState] wired to a Media3 [ExoPlayer] instance,
- * automatic lifecycle pause/resume, progress polling, track discovery, and controls auto-hide.
+ * Primary [rememberYouTubePlayerState] overload for host apps supplying their own Media3 [ExoPlayer].
  *
- * Pass [externalPlayer] if you manage [ExoPlayer] outside Compose (e.g. in a ViewModel or MediaSession);
- * externally provided players are never released by this composable.
+ * The supplied [exoPlayer] is never released by this composable (preserving PiP, background playback,
+ * custom `DataSource.Factory` auth, DRM, and navigation continuity).
  */
+@Composable
+fun rememberYouTubePlayerState(
+    exoPlayer: ExoPlayer,
+    config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    manageLifecycle: Boolean = false,
+    customQualities: List<VideoQualityOption>? = null,
+    customCaptions: List<CaptionTrackOption>? = null,
+): YouTubePlayerState {
+    val scope = rememberCoroutineScope()
+    val state = remember(exoPlayer, config) {
+        YouTubePlayerState(
+            exoPlayer = exoPlayer,
+            config = config,
+            coroutineScope = scope,
+            ownsPlayer = false,
+        )
+    }
+
+    LaunchedEffect(state, config.defaultSpeed) {
+        if (config.defaultSpeed != 1.0f && exoPlayer.playbackParameters.speed == 1.0f) {
+            state.setSpeed(config.defaultSpeed)
+        }
+    }
+
+    AttachYouTubePlayerEffects(
+        state = state,
+        config = config,
+        manageLifecycle = manageLifecycle && config.pauseOnLifecycleStop,
+        customQualities = customQualities,
+        customCaptions = customCaptions,
+    )
+
+    return state
+}
+
+/**
+ * Convenience [rememberYouTubePlayerState] overload that creates, manages, and releases an internal
+ * Media3 [ExoPlayer] for the given [items], optionally configured with a custom [dataSourceFactory].
+ */
+@OptIn(UnstableApi::class)
 @Composable
 fun rememberYouTubePlayerState(
     items: List<YouTubeVideoItem>,
     initialIndex: Int = 0,
     config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    dataSourceFactory: DataSource.Factory? = null,
     externalPlayer: ExoPlayer? = null,
     customQualities: List<VideoQualityOption>? = null,
     customCaptions: List<CaptionTrackOption>? = null,
 ): YouTubePlayerState {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
 
-    val state = remember(externalPlayer, config) {
-        val player = externalPlayer ?: ExoPlayer.Builder(context.applicationContext).build()
+    val state = remember(externalPlayer, dataSourceFactory, config) {
+        val player = externalPlayer ?: ExoPlayer.Builder(context.applicationContext).apply {
+            if (dataSourceFactory != null) {
+                setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            }
+        }.build()
         YouTubePlayerState(
             exoPlayer = player,
             config = config,
+            coroutineScope = scope,
             ownsPlayer = externalPlayer == null,
         )
     }
 
-    // Apply optional external quality/caption lists whenever they change.
+    LaunchedEffect(state, items, initialIndex) {
+        if (items.isNotEmpty() && state.playlist != items) {
+            state.setPlaylist(items = items, startIndex = initialIndex, playWhenReady = config.autoPlay)
+            if (config.defaultSpeed != 1.0f) {
+                state.setSpeed(config.defaultSpeed)
+            }
+        }
+    }
+
+    AttachYouTubePlayerEffects(
+        state = state,
+        config = config,
+        manageLifecycle = externalPlayer == null && config.pauseOnLifecycleStop,
+        customQualities = customQualities,
+        customCaptions = customCaptions,
+    )
+
+    return state
+}
+
+@Composable
+private fun AttachYouTubePlayerEffects(
+    state: YouTubePlayerState,
+    config: YouTubePlayerConfig,
+    manageLifecycle: Boolean,
+    customQualities: List<VideoQualityOption>?,
+    customCaptions: List<CaptionTrackOption>?,
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     LaunchedEffect(state, customQualities, customCaptions) {
         state.setCustomOptions(customQualities, customCaptions)
     }
 
-    // Load or update playlist when item list changes.
-    LaunchedEffect(state, items, initialIndex) {
-        if (items.isNotEmpty() && state.playlist != items) {
-            state.setPlaylist(items = items, startIndex = initialIndex, playWhenReady = config.autoPlay)
-        }
-    }
-
-    // Attach ExoPlayer listener & release owned player on disposal.
     DisposableEffect(state) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -628,6 +714,7 @@ fun rememberYouTubePlayerState(
         state.isBuffering = state.exoPlayer.playbackState == Player.STATE_BUFFERING
         state.isEnded = state.exoPlayer.playbackState == Player.STATE_ENDED
         state.playbackSpeed = state.exoPlayer.playbackParameters.speed
+        state.syncTracksFromPlayer(state.exoPlayer.currentTracks)
         state.syncProgressFromPlayer()
 
         onDispose {
@@ -636,11 +723,10 @@ fun rememberYouTubePlayerState(
         }
     }
 
-    // Pause on background/stop and optionally restore playing state on resume.
-    DisposableEffect(lifecycleOwner, state, config.pauseOnLifecycleStop) {
+    DisposableEffect(lifecycleOwner, state, manageLifecycle) {
         var resumeOnStart = false
         val observer = LifecycleEventObserver { _, event ->
-            if (!config.pauseOnLifecycleStop) return@LifecycleEventObserver
+            if (!manageLifecycle) return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
                     resumeOnStart = state.exoPlayer.playWhenReady && state.isPlaying
@@ -661,7 +747,6 @@ fun rememberYouTubePlayerState(
         }
     }
 
-    // Smoothly poll playback and buffer progress while active.
     LaunchedEffect(state, state.isPlaying, state.isBuffering, state.isScrubbing) {
         while (true) {
             state.syncProgressFromPlayer()
@@ -669,18 +754,17 @@ fun rememberYouTubePlayerState(
         }
     }
 
-    // Auto-hide controls overlay after timeout when actively playing.
     LaunchedEffect(
-        state.isControlsVisible,
+        state.areControlsVisible,
         state.isPlaying,
         state.isBuffering,
         state.isEnded,
         state.isScrubbing,
         state.isSettingsSheetVisible,
         state.interactionNonce,
-        config.controlsAutoHideTimeoutMs,
+        config.autoHideControlsTimeoutMs,
     ) {
-        val shouldAutoHide = state.isControlsVisible &&
+        val shouldAutoHide = state.areControlsVisible &&
             state.isPlaying &&
             !state.isBuffering &&
             !state.isEnded &&
@@ -688,11 +772,9 @@ fun rememberYouTubePlayerState(
             !state.isSettingsSheetVisible &&
             state.errorMessage == null
 
-        if (shouldAutoHide && config.controlsAutoHideTimeoutMs > 0L) {
-            delay(config.controlsAutoHideTimeoutMs)
+        if (shouldAutoHide && config.autoHideControlsTimeoutMs > 0L) {
+            delay(config.autoHideControlsTimeoutMs)
             state.hideControls()
         }
     }
-
-    return state
 }

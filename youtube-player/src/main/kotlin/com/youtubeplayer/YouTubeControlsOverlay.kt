@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ClosedCaption
@@ -55,31 +57,50 @@ import androidx.compose.ui.unit.sp
 
 /**
  * YouTube-style overlay controls layer featuring:
- * - Top bar (collapse/exit-fullscreen button, title, captions toggle, settings gear)
+ * - Top bar with conditional back/collapse arrow (hidden in portrait unless requested), title,
+ *   custom [topBarActions] slot, captions toggle, and settings gear
  * - Center transport bar (previous, play/pause/replay/retry or buffering spinner, next)
- * - Bottom bar (live elapsed/total timestamp, mute toggle, fullscreen toggle, YouTube red seek bar)
- * - Persistent buffering indicator even when controls are hidden
+ * - Bottom bar with live timestamps, custom [bottomBarActions] slot, mute toggle, fullscreen toggle,
+ *   and custom themed [YouTubeSeekBar]
  */
 @Composable
 fun YouTubeControlsOverlay(
     state: YouTubePlayerState,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    subtitle: String? = null,
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    isFullscreen: Boolean = state.isFullscreen,
+    currentIndex: Int = state.currentIndex,
+    queueSize: Int = maxOf(state.playlist.size, 1),
     showCollapseButton: Boolean = false,
     onCollapseClick: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    onToggleFullscreen: (() -> Unit)? = null,
     onNextClick: (() -> Unit)? = null,
     onPreviousClick: (() -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
+    topBarActions: (@Composable RowScope.() -> Unit)? = null,
+    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     var scrubPreviewMs by remember { mutableLongStateOf(0L) }
     val displayedPositionMs = if (state.isScrubbing) scrubPreviewMs else state.currentPositionMs
 
+    val resolvedTitle = title ?: state.currentVideo?.title.orEmpty()
+    val resolvedSubtitle = subtitle ?: state.currentVideo?.subtitle.orEmpty()
+
     val hasAnyCaptions = state.availableCaptions.any { !it.isOff }
-    val canGoNext = state.hasNext || onNextClick != null
-    val canGoPrevious = state.hasPrevious || onPreviousClick != null || state.currentPositionMs > 3_000L
+    val canGoNext = currentIndex < queueSize - 1 || state.hasNext
+    val canGoPrevious = currentIndex > 0 || state.hasPrevious || state.currentPositionMs > 3_000L
+
+    val showTopLeadingButton = isFullscreen || (showCollapseButton && onCollapseClick != null)
+
+    val topScrim = colors.overlayBackground.copy(alpha = (colors.overlayBackground.alpha * 0.85f).coerceIn(0f, 1f))
+    val midScrim = colors.overlayBackground.copy(alpha = (colors.overlayBackground.alpha * 0.40f).coerceIn(0f, 1f))
+    val bottomScrim = colors.overlayBackground
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Show buffering spinner even when the controls overlay is hidden.
-        if (state.isBuffering && !state.isControlsVisible) {
+        if (state.isBuffering && !state.areControlsVisible) {
             CircularProgressIndicator(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -90,7 +111,7 @@ fun YouTubeControlsOverlay(
         }
 
         AnimatedVisibility(
-            visible = state.isControlsVisible,
+            visible = state.areControlsVisible,
             enter = fadeIn(animationSpec = tween(180)),
             exit = fadeOut(animationSpec = tween(240)),
             modifier = Modifier.fillMaxSize(),
@@ -101,16 +122,16 @@ fun YouTubeControlsOverlay(
                     .background(
                         Brush.verticalGradient(
                             colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.60f),
-                                0.35f to Color.Black.copy(alpha = 0.28f),
-                                0.65f to Color.Black.copy(alpha = 0.28f),
-                                1.0f to Color.Black.copy(alpha = 0.72f),
+                                0.0f to topScrim,
+                                0.35f to midScrim,
+                                0.65f to midScrim,
+                                1.0f to bottomScrim,
                             ),
                         ),
                     )
                     .padding(
-                        horizontal = if (state.isFullscreen) 18.dp else 8.dp,
-                        vertical = if (state.isFullscreen) 12.dp else 6.dp,
+                        horizontal = if (isFullscreen) 18.dp else 8.dp,
+                        vertical = if (isFullscreen) 12.dp else 6.dp,
                     ),
             ) {
                 // Top Bar
@@ -120,21 +141,29 @@ fun YouTubeControlsOverlay(
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (state.isFullscreen || (showCollapseButton && onCollapseClick != null)) {
+                    if (showTopLeadingButton) {
                         IconButton(
                             onClick = {
-                                if (state.isFullscreen) {
-                                    state.exitFullscreen()
+                                if (isFullscreen) {
+                                    when {
+                                        onBack != null -> onBack()
+                                        onToggleFullscreen != null -> onToggleFullscreen()
+                                        else -> state.exitFullscreen()
+                                    }
                                 } else {
                                     onCollapseClick?.invoke()
                                 }
                             },
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.KeyboardArrowDown,
-                                contentDescription = if (state.isFullscreen) "Exit fullscreen" else "Minimize player",
+                                imageVector = if (isFullscreen && onBack != null) {
+                                    Icons.AutoMirrored.Rounded.ArrowBack
+                                } else {
+                                    Icons.Rounded.KeyboardArrowDown
+                                },
+                                contentDescription = if (isFullscreen) "Exit fullscreen" else "Minimize player",
                                 tint = Color.White,
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier.size(26.dp),
                             )
                         }
                     }
@@ -144,21 +173,19 @@ fun YouTubeControlsOverlay(
                             .weight(1f)
                             .padding(horizontal = 6.dp),
                     ) {
-                        val title = state.currentVideo?.title.orEmpty()
-                        if (title.isNotEmpty()) {
+                        if (resolvedTitle.isNotEmpty()) {
                             Text(
-                                text = title,
+                                text = resolvedTitle,
                                 color = Color.White,
-                                fontSize = if (state.isFullscreen) 16.sp else 14.sp,
+                                fontSize = if (isFullscreen) 16.sp else 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        val subtitle = state.currentVideo?.subtitle.orEmpty()
-                        if (state.isFullscreen && subtitle.isNotEmpty()) {
+                        if (isFullscreen && resolvedSubtitle.isNotEmpty()) {
                             Text(
-                                text = subtitle,
+                                text = resolvedSubtitle,
                                 color = Color.White.copy(alpha = 0.75f),
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -166,6 +193,9 @@ fun YouTubeControlsOverlay(
                             )
                         }
                     }
+
+                    // Consumer custom top bar actions slot (positioned next to CC & settings gear)
+                    topBarActions?.invoke(this)
 
                     // Captions (CC) quick toggle
                     IconButton(
@@ -198,7 +228,7 @@ fun YouTubeControlsOverlay(
                                     modifier = Modifier
                                         .width(18.dp)
                                         .height(2.dp)
-                                        .background(state.config.accentColor),
+                                        .background(colors.accentColor),
                                 )
                             }
                         }
@@ -257,10 +287,9 @@ fun YouTubeControlsOverlay(
                 } else {
                     Row(
                         modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(if (state.isFullscreen) 40.dp else 28.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 40.dp else 28.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        // Previous track button
                         IconButton(
                             onClick = {
                                 if (onPreviousClick != null) {
@@ -284,7 +313,6 @@ fun YouTubeControlsOverlay(
                             )
                         }
 
-                        // Play / Pause / Replay / Buffering center pill
                         Box(
                             modifier = Modifier
                                 .size(60.dp)
@@ -316,7 +344,6 @@ fun YouTubeControlsOverlay(
                             }
                         }
 
-                        // Next track button
                         IconButton(
                             onClick = {
                                 if (onNextClick != null) {
@@ -342,7 +369,7 @@ fun YouTubeControlsOverlay(
                     }
                 }
 
-                // Bottom Bar: Timestamp, Mute, Fullscreen & Seek Bar
+                // Bottom Bar: Timestamp, custom slot, Mute, Fullscreen & Seek Bar
                 Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -370,7 +397,9 @@ fun YouTubeControlsOverlay(
 
                         Spacer(modifier = Modifier.weight(1f))
 
-                        // Mute / Unmute toggle
+                        // Consumer custom bottom bar actions slot (badges/buttons)
+                        bottomBarActions?.invoke(this)
+
                         IconButton(
                             onClick = { state.toggleMute() },
                             modifier = Modifier.size(36.dp),
@@ -389,18 +418,24 @@ fun YouTubeControlsOverlay(
 
                         Spacer(modifier = Modifier.width(4.dp))
 
-                        // Fullscreen toggle
                         IconButton(
-                            onClick = { state.toggleFullscreen() },
+                            onClick = {
+                                if (onToggleFullscreen != null) {
+                                    state.notifyUserInteraction()
+                                    onToggleFullscreen()
+                                } else {
+                                    state.toggleFullscreen()
+                                }
+                            },
                             modifier = Modifier.size(36.dp),
                         ) {
                             Icon(
-                                imageVector = if (state.isFullscreen) {
+                                imageVector = if (isFullscreen) {
                                     Icons.Rounded.FullscreenExit
                                 } else {
                                     Icons.Rounded.Fullscreen
                                 },
-                                contentDescription = if (state.isFullscreen) "Exit fullscreen" else "Enter fullscreen",
+                                contentDescription = if (isFullscreen) "Exit fullscreen" else "Enter fullscreen",
                                 tint = Color.White,
                                 modifier = Modifier.size(24.dp),
                             )
@@ -411,7 +446,7 @@ fun YouTubeControlsOverlay(
                         currentPositionMs = displayedPositionMs,
                         bufferedPositionMs = state.bufferedPositionMs,
                         durationMs = state.durationMs,
-                        accentColor = state.config.accentColor,
+                        colors = colors,
                         onScrubStart = {
                             state.isScrubbing = true
                             scrubPreviewMs = state.currentPositionMs

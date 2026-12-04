@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 
 /**
  * Custom YouTube-style timeline scrubber featuring:
- * - Track background, buffered progress bar, and YouTube red played bar
+ * - Configurable [YouTubePlayerColors] for track, buffer, accent, and scrub preview pill
  * - Animated track height & thumb radius while scrubbing
  * - Floating timestamp preview pill above the thumb during drag
  * - Immediate tap-to-seek and smooth horizontal drag-to-scrub
@@ -55,7 +55,7 @@ fun YouTubeSeekBar(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFFFF0000),
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     showPreviewTooltip: Boolean = true,
 ) {
     val safeDuration = durationMs.coerceAtLeast(0L)
@@ -155,7 +155,7 @@ fun YouTubeSeekBar(
                     .offset { IntOffset(tooltipX, tooltipYOffsetPx) }
                     .onSizeChanged { tooltipWidthPx = it.width }
                     .background(
-                        color = Color.Black.copy(alpha = 0.85f),
+                        color = colors.previewPillBackground,
                         shape = RoundedCornerShape(4.dp),
                     )
                     .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -179,40 +179,39 @@ fun YouTubeSeekBar(
             val trackTop = centerY - trackHeightPx / 2f
             val cornerRadius = CornerRadius(trackHeightPx / 2f, trackHeightPx / 2f)
 
-            // Unplayed track
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.28f),
+                color = colors.trackColor,
                 topLeft = Offset(0f, trackTop),
                 size = Size(size.width, trackHeightPx),
                 cornerRadius = cornerRadius,
             )
 
-            // Buffered progress
             if (bufferedFraction > 0f) {
                 drawRoundRect(
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = colors.bufferedColor,
                     topLeft = Offset(0f, trackTop),
                     size = Size(size.width * bufferedFraction, trackHeightPx),
                     cornerRadius = cornerRadius,
                 )
             }
 
-            // Played progress (YouTube red)
             val playedWidth = size.width * displayedFraction
             if (playedWidth > 0f) {
                 drawRoundRect(
-                    color = accentColor,
+                    color = colors.accentColor,
                     topLeft = Offset(0f, trackTop),
                     size = Size(playedWidth, trackHeightPx),
                     cornerRadius = cornerRadius,
                 )
             }
 
-            // Thumb
             val thumbRadiusPx = thumbRadius.toPx()
-            val clampedThumbX = playedWidth.coerceIn(thumbRadiusPx, (size.width - thumbRadiusPx).coerceAtLeast(thumbRadiusPx))
+            val clampedThumbX = playedWidth.coerceIn(
+                thumbRadiusPx,
+                (size.width - thumbRadiusPx).coerceAtLeast(thumbRadiusPx),
+            )
             drawCircle(
-                color = accentColor,
+                color = colors.accentColor,
                 radius = thumbRadiusPx,
                 center = Offset(clampedThumbX, centerY),
             )
@@ -229,7 +228,7 @@ fun YouTubeMiniProgressBar(
     bufferedPositionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
-    accentColor: Color = Color(0xFFFF0000),
+    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
 ) {
     val safeDuration = durationMs.coerceAtLeast(0L)
     val playedFraction = if (safeDuration > 0L) {
@@ -249,18 +248,18 @@ fun YouTubeMiniProgressBar(
             .height(2.dp),
     ) {
         drawRect(
-            color = Color.White.copy(alpha = 0.2f),
+            color = colors.trackColor,
             size = size,
         )
         if (bufferedFraction > 0f) {
             drawRect(
-                color = Color.White.copy(alpha = 0.45f),
+                color = colors.bufferedColor,
                 size = Size(size.width * bufferedFraction, size.height),
             )
         }
         if (playedFraction > 0f) {
             drawRect(
-                color = accentColor,
+                color = colors.accentColor,
                 size = Size(size.width * playedFraction, size.height),
             )
         }

@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -47,10 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-/**
- * Pure state machine helper for cumulative YouTube double-tap seek logic
- * (e.g., rapid taps accumulate 10s -> 20s -> 30s on the same side).
- */
 internal data class DoubleTapSeekState(
     val direction: SeekDirection? = null,
     val accumulatedSeconds: Int = 0,
@@ -79,10 +75,7 @@ internal data class DoubleTapSeekState(
 /**
  * Transparent gesture layer covering the video surface:
  * - Single tap toggles the controls overlay (or continues rapid cumulative seeking while an overlay is active)
- * - Double tap on left third seeks backward by [seekStepMs]
- * - Double tap on right third seeks forward by [seekStepMs]
- * - Double tap on center zone invokes [onCenterDoubleTap]
- * - Renders YouTube's iconic curved arc, expanding tap ripple, staggered animated chevrons, and seconds label
+ * - When [enableDoubleTapSeek] is true, double tap on left/right seeks ±[seekStepMs] with ripple & chevrons
  */
 @Composable
 fun YouTubeGestureOverlay(
@@ -92,6 +85,7 @@ fun YouTubeGestureOverlay(
     onCenterDoubleTap: (() -> Unit)? = null,
     seekStepMs: Long = 10_000L,
     continuationWindowMs: Long = 750L,
+    enableDoubleTapSeek: Boolean = true,
     enabled: Boolean = true,
 ) {
     var seekState by remember { mutableStateOf(DoubleTapSeekState()) }
@@ -102,7 +96,6 @@ fun YouTubeGestureOverlay(
     val latestOnCenterDoubleTap by rememberUpdatedState(onCenterDoubleTap)
     val stepSeconds = (seekStepMs / 1_000L).toInt().coerceAtLeast(1)
 
-    // Auto-dismiss seek indicator after continuation window expires.
     LaunchedEffect(hideTriggerNonce) {
         if (seekState.direction != null) {
             delay(continuationWindowMs)
@@ -126,7 +119,7 @@ fun YouTubeGestureOverlay(
             .fillMaxSize()
             .then(
                 if (enabled) {
-                    Modifier.pointerInput(seekStepMs) {
+                    Modifier.pointerInput(seekStepMs, enableDoubleTapSeek) {
                         detectTapGestures(
                             onTap = { offset ->
                                 val activeDir = seekState.direction
@@ -136,20 +129,23 @@ fun YouTubeGestureOverlay(
                                     offset.x > zoneWidth * 0.62f -> SeekDirection.FORWARD
                                     else -> null
                                 }
-                                // Just like YouTube: single taps on the active side keep adding ±10s!
-                                if (activeDir != null && activeDir == tappedDirection) {
+                                if (enableDoubleTapSeek && activeDir != null && activeDir == tappedDirection) {
                                     triggerSeek(activeDir, offset)
                                 } else {
                                     latestOnSingleTap()
                                 }
                             },
-                            onDoubleTap = { offset ->
-                                val width = size.width.toFloat()
-                                when {
-                                    offset.x < width * 0.38f -> triggerSeek(SeekDirection.BACKWARD, offset)
-                                    offset.x > width * 0.62f -> triggerSeek(SeekDirection.FORWARD, offset)
-                                    else -> latestOnCenterDoubleTap?.invoke() ?: latestOnSingleTap()
+                            onDoubleTap = if (enableDoubleTapSeek) {
+                                { offset ->
+                                    val width = size.width.toFloat()
+                                    when {
+                                        offset.x < width * 0.38f -> triggerSeek(SeekDirection.BACKWARD, offset)
+                                        offset.x > width * 0.62f -> triggerSeek(SeekDirection.FORWARD, offset)
+                                        else -> latestOnCenterDoubleTap?.invoke() ?: latestOnSingleTap()
+                                    }
                                 }
+                            } else {
+                                null
                             },
                         )
                     }
@@ -160,7 +156,6 @@ fun YouTubeGestureOverlay(
     ) {
         val currentDirection = seekState.direction
 
-        // Left (Rewind) visual feedback
         AnimatedVisibility(
             visible = currentDirection == SeekDirection.BACKWARD,
             enter = fadeIn(tween(120)),
@@ -178,7 +173,6 @@ fun YouTubeGestureOverlay(
             )
         }
 
-        // Right (Forward) visual feedback
         AnimatedVisibility(
             visible = currentDirection == SeekDirection.FORWARD,
             enter = fadeIn(tween(120)),
@@ -220,7 +214,6 @@ internal fun DoubleTapSeekFeedback(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Curved YouTube-style arc clipped to this half of the player.
             val arcPath = Path().apply {
                 val oval = if (direction == SeekDirection.BACKWARD) {
                     Rect(
@@ -243,7 +236,6 @@ internal fun DoubleTapSeekFeedback(
             clipPath(arcPath) {
                 drawRect(color = Color.White.copy(alpha = 0.16f))
 
-                // Expanding translucent ripple centered near the user's tap point.
                 val localCenter = if (direction == SeekDirection.BACKWARD) {
                     Offset(
                         x = tapOrigin.x.coerceIn(0f, size.width),
@@ -251,7 +243,7 @@ internal fun DoubleTapSeekFeedback(
                     )
                 } else {
                     Offset(
-                        x = (size.width * 0.55f),
+                        x = size.width * 0.55f,
                         y = tapOrigin.y.coerceIn(0f, size.height),
                     )
                 }
@@ -299,7 +291,6 @@ private fun AnimatedSeekChevrons(direction: SeekDirection) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (i in 0 until 3) {
-            // Forward lights left-to-right (0 -> 1 -> 2); Backward lights right-to-left (2 -> 1 -> 0).
             val order = if (direction == SeekDirection.FORWARD) i else (2 - i)
             val distance = ((phase - order) % 3f + 3f) % 3f
             val alpha = when {

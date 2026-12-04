@@ -1,6 +1,6 @@
-# YouTube-Style Jetpack Compose Video Player
+# Compose YouTube Video Player (`com.youtubeplayer`)
 
-A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video player component built to mirror the mobile YouTube player experience.
+A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube media player — designed for **inversion of control** with external `ExoPlayer` injection, composable slot APIs, customizable theming, gesture configuration, and gapless YouTube Shorts / playlist queues.
 
 ## Screenshots
 
@@ -32,56 +32,41 @@ A standalone, drop-in Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) video 
 
 ![Fullscreen Landscape Player](docs/screenshots/player_fullscreen.png)
 
-## Features
+## Installation
 
-- **Core playback & overlay**: Play / Pause / Replay / Retry pill, custom YouTube-red seek bar with buffered progress & floating scrub time preview pill, live `elapsed / total` timestamps, persistent buffering spinner, tap-to-toggle & automatic 3-second control fade-out.
-- **Double-tap ±10s seek**: Left/right double-tap with curved translucent YouTube arc, expanding tap ripple, staggered animated chevrons (`<<<` / `>>>`), and cumulative rapid-tap accumulation (`10s → 20s → 30s`). Center double-tap toggles play/pause.
-- **Interactive fullscreen enter/exit gestures & immersive mode**: Swipe **up** on the portrait player to lift, zoom, and enter fullscreen; swipe **down** in fullscreen to pull the video away from screen edges with rounded corners and exit back to portrait. Locks host `Activity` to sensor landscape (or configurable portrait/unspecified), hides system bars with swipe-to-reveal immersive mode, restores orientation on exit, and intercepts the system Back button.
-- **Multi-video playlist screen with Shorts-style fullscreen swipe**: `YouTubePlaylistPlayerScreen` displays the 16:9 player on top and the scrollable current playlist on the bottom (with active-track highlighting, duration pills, and auto-scroll sync). Entering fullscreen transitions into a full-bleed `VerticalPager` so users can swipe **up/down** like YouTube Shorts to jump between next and previous videos seamlessly.
-- **Settings bottom sheet (Material 3)**: In-sheet sub-menu navigation for **Quality** (Media3 adaptive track discovery or custom quality hooks), **Playback speed** (`0.25x` – `2x` with `Normal`), **Captions** (Media3 text tracks / sidecar WebVTT or custom caption hooks), and **Audio Mute**.
-- **Playlist & Next / Previous**: Built-in Media3 playlist management (`skipToNext`, YouTube-style `skipToPrevious` restart-or-previous) plus optional `onNextClick` / `onPreviousClick` overrides.
-- **Swipe-down mini-player**: Smooth interactive vertical drag from expanded 16:9 player to a docked bottom mini-player (with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states for zero flicker), tap/swipe-up to expand, horizontal swipe or `X` to dismiss, and a 2dp YouTube-red bottom progress strip.
+### Via JitPack
 
-## Files
+Add JitPack to your root `settings.gradle.kts`:
 
-Drop the `com/example/youtubeplayer/` folder into your app's `src/main/java/` (or `src/main/kotlin/`) directory and adjust the package name if desired:
+```kotlin
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven(url = "https://jitpack.io")
+    }
+}
+```
 
-| File | Responsibility |
-| --- | --- |
-| `YouTubePlayerModels.kt` | Data classes (`YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig`) and formatting/clamping utilities |
-| `YouTubePlayerState.kt` | Media3 `ExoPlayer` wrapper, lifecycle pause/resume, track discovery, progress polling, and controls auto-hide timer |
-| `YouTubeSeekBar.kt` | Custom YouTube-red timeline scrubber (`YouTubeSeekBar`) and 2dp mini progress strip (`YouTubeMiniProgressBar`) |
-| `YouTubeGestureOverlay.kt` | Single-tap toggle and cumulative double-tap ±10s seek with ripple & chevron animation |
-| `YouTubeControlsOverlay.kt` | Top bar, center transport controls, bottom bar, timestamps, and buffering/error states |
-| `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` with Quality, Playback Speed, Captions, and Audio menus |
-| `YouTubeFullscreenHandler.kt` | Configurable orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe visual transforms |
-| `YouTubeVideoPlayer.kt` | `YouTubeVideoSurface` + standalone `YouTubeVideoPlayer` composable |
-| `YouTubeMiniPlayerContainer.kt` | `YouTubeMiniPlayerState` + swipe-down-to-mini-player `YouTubeMiniPlayerContainer` |
-| `YouTubePlaylistPlayerScreen.kt` | Multi-video playlist screen (top player + bottom playlist) with YouTube Shorts-style `VerticalPager` in fullscreen |
-| `YouTubePlayerSample.kt` | Minimal inline example, watch-screen mini-player demo, and playlist Shorts demo |
-
-## Required Dependencies (`build.gradle.kts`)
+Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    // Jetpack Compose + Material 3
-    implementation(platform("androidx.compose:compose-bom:2025.02.00"))
-    implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.activity:activity-compose:1.9.3")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
-
-    // Media3 ExoPlayer
-    val media3Version = "1.5.1" // Compatible with 1.4.x – 1.11.x
-    implementation("androidx.media3:media3-exoplayer:$media3Version")
-    implementation("androidx.media3:media3-ui:$media3Version")
-    implementation("androidx.media3:media3-common:$media3Version")
-    // Optional: add for HLS / DASH adaptive streams
-    // implementation("androidx.media3:media3-exoplayer-hls:$media3Version")
-    // implementation("androidx.media3:media3-exoplayer-dash:$media3Version")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0")
 }
+```
+
+### Build Binary Locally (Release AAR / MavenLocal)
+
+```bash
+# Build release binary AAR -> youtube-player/build/outputs/aar/youtube-player-release.aar
+./gradlew :youtube-player:assembleRelease
+
+# Publish AAR + sources JAR + POM to ~/.m2/repository
+./gradlew :youtube-player:publishToMavenLocal
+
+# Run library unit tests
+./gradlew :youtube-player:testDebugUnitTest
 ```
 
 ## AndroidManifest Configuration
@@ -97,22 +82,94 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
     android:exported="true" />
 ```
 
+## Features
+
+- **Inversion of Control (`exoPlayer: ExoPlayer`)**: Supply your own Media3 `ExoPlayer` (custom `OkHttpDataSource.Factory` auth headers, DRM, FFmpeg/AV1 codecs, PiP, MediaSession) — the library never destroys externally owned players.
+- **Simple Convenience Overload**: Drop in a single `videoUrl` with optional custom `DataSource.Factory` for quick integrations.
+- **Composable Slot APIs**: Inject custom UI via `topBarActions` (next to CC & settings), `bottomBarActions` (badges/buttons in bottom bar), and `videoOverlay` (watermarks, toasts, custom layers).
+- **Reactive Telemetry & Controls (`YouTubePlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
+- **Configurable Theming (`YouTubePlayerColors`)**: Brand the accent red, buffered track, unplayed track, scrim background, and scrub preview pill via `YouTubePlayerDefaults.colors(...)`.
+- **Flexible Gestures (`YouTubePlayerConfig`)**: Tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `autoHideControlsTimeoutMs`, and `defaultSpeed`.
+- **Gapless YouTube Shorts & Playlist Screens**: `YouTubeShortsPager` and `YouTubePlaylistPlayerScreen` support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
+- **Swipe-Down Mini-Player**: `YouTubeMiniPlayerContainer` collapses smoothly into a 64dp docked bottom bar with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states.
+
 ## Quick Start
 
-### 1. Simple Inline Player
+### 1. Primary API — External `ExoPlayer` with Slots, Telemetry & Theming
+
+```kotlin
+import com.youtubeplayer.*
+
+val playerState = rememberYouTubePlayerState(
+    exoPlayer = exoPlayer,
+    config = YouTubePlayerConfig(
+        autoHideControlsTimeoutMs = 3_000L,
+        seekStepMs = 10_000L,
+        enableDoubleTapSeek = true,
+        enableVerticalSwipe = true,
+        swipeThresholdDp = 60f,
+        defaultSpeed = 1.0f,
+    ),
+)
+
+YouTubeVideoPlayer(
+    exoPlayer = exoPlayer,
+    title = "Custom Authenticated Stream",
+    modifier = Modifier
+        .fillMaxWidth()
+        .aspectRatio(16f / 9f),
+    playerState = playerState,
+    colors = YouTubePlayerDefaults.colors(
+        accentColor = Color(0xFFFF0000),
+    ),
+    currentIndex = currentIndex,
+    queueSize = queue.size,
+    isFullscreen = isFullscreen,
+    onPrevious = { /* previous track */ },
+    onNext = { /* next track */ },
+    onToggleFullscreen = { target -> isFullscreen = target },
+    onBack = { isFullscreen = false },
+    topBarActions = {
+        IconButton(onClick = { /* Cast / custom action */ }) {
+            Icon(Icons.Rounded.Cast, contentDescription = "Cast", tint = Color.White)
+        }
+    },
+    bottomBarActions = {
+        Text("HD", color = Color.White, fontSize = 11.sp)
+    },
+    videoOverlay = {
+        /* Optional custom overlay layer (toasts, watermarks, etc.) */
+    },
+)
+```
+
+### 2. Convenience Overload — Single URL with Optional `DataSource.Factory`
 
 ```kotlin
 YouTubeVideoPlayer(
-    videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    title = "Big Buck Bunny",
-    subtitle = "Blender Foundation",
+    videoUrl = "https://example.com/protected/stream.m3u8",
+    title = "Protected Stream",
+    dataSourceFactory = okHttpDataSourceFactory, // Optional auth / headers
     modifier = Modifier
         .fillMaxWidth()
         .aspectRatio(16f / 9f),
 )
 ```
 
-### 2. Multi-Video Playlist Screen with Fullscreen Shorts-Style Swipe
+### 3. Gapless YouTube Shorts Vertical Feed (`YouTubeShortsPager`)
+
+```kotlin
+// Pre-populate ExoPlayer queue so Media3 buffers the next video in the background
+// exoPlayer.setMediaSources(mediaSources); exoPlayer.prepare()
+
+YouTubeShortsPager(
+    exoPlayer = exoPlayer,
+    items = shortsItems,
+    onPageChanged = { page -> exoPlayer.seekTo(page, 0L) },
+)
+```
+
+### 4. Multi-Video Playlist Screen (`YouTubePlaylistPlayerScreen`)
 
 ```kotlin
 YouTubePlaylistPlayerScreen(
@@ -122,43 +179,20 @@ YouTubePlaylistPlayerScreen(
 )
 ```
 
-### 3. Full Swipe-Down Mini-Player + Playlist
+## Library Structure
 
-```kotlin
-val playerState = rememberYouTubePlayerState(items = playlist)
-val miniPlayerState = rememberYouTubeMiniPlayerState(initialMode = MiniPlayerMode.EXPANDED)
-
-YouTubeMiniPlayerContainer(
-    playerState = playerState,
-    miniPlayerState = miniPlayerState,
-    backgroundContent = { /* Your home feed */ },
-    expandedDetailsContent = { /* Video description & Up Next list */ },
-)
-```
-
-### 4. Custom Quality / Caption Hooks
-
-For adaptive HLS/DASH streams, Media3 automatically discovers available video qualities and subtitle tracks. To provide custom options (for example, switching CDN stream URLs externally):
-
-```kotlin
-val customQualities = listOf(
-    VideoQualityOption.Auto,
-    VideoQualityOption(id = "1080p", label = "1080p HD", height = 1080),
-    VideoQualityOption(id = "720p", label = "720p", height = 720),
-)
-
-val playerState = rememberYouTubePlayerState(
-    items = playlist,
-    customQualities = customQualities,
-)
-
-YouTubeVideoPlayer(
-    state = playerState,
-    onQualitySelected = { quality ->
-        // Switch stream URL or analytics hook
-    },
-    onCaptionSelected = { caption ->
-        // Custom caption selection hook
-    },
-)
-```
+| Module / File | Responsibility |
+| --- | --- |
+| `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
+| `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
+| `YouTubePlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
+| `YouTubePlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |
+| `YouTubeVideoPlayer.kt` | Primary `ExoPlayer` API, `DataSource.Factory` convenience overload, and `YouTubeVideoSurface` |
+| `YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
+| `YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
+| `YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
+| `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
+| `YouTubeFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
+| `YouTubeMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
+| `YouTubePlaylistPlayerScreen.kt` | Top player + bottom playlist screen and gapless `YouTubeShortsPager` |
+| `YouTubePlayerSample.kt` | Reference samples for all integration patterns |

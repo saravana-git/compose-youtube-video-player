@@ -1,4 +1,4 @@
-package com.example.youtubeplayer
+package com.youtubeplayer
 
 import android.app.Activity
 import android.content.Context
@@ -45,10 +45,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 internal const val ENTER_FULLSCREEN_SWIPE_THRESHOLD = 0.45f
 internal const val EXIT_FULLSCREEN_SWIPE_THRESHOLD = 0.42f
 
-/**
- * Computed visual transform values for YouTube's interactive swipe-up-to-enter-fullscreen
- * and swipe-down-to-exit-fullscreen gesture animations.
- */
 @Immutable
 internal data class FullscreenSwipeVisuals(
     val scale: Float = 1f,
@@ -60,10 +56,6 @@ internal data class FullscreenSwipeVisuals(
     val isExitingGesture: Boolean = false,
 )
 
-/**
- * Pure animation curve helper mapping swipe drag progress (`0f..1f`) to YouTube-style
- * scale, vertical lift/pull, rounded corners, backdrop fade, and action hint text.
- */
 internal fun computeFullscreenSwipeVisuals(
     isFullscreen: Boolean,
     enterProgress: Float,
@@ -113,14 +105,10 @@ internal fun computeFullscreenSwipeVisuals(
     }
 }
 
-/**
- * Floating translucent pill shown during YouTube's swipe-up-for-fullscreen and
- * swipe-down-to-exit-fullscreen gestures.
- */
 @Composable
 internal fun YouTubeFullscreenSwipeHintOverlay(
     visuals: FullscreenSwipeVisuals,
-    accentColor: Color,
+    colors: YouTubePlayerColors,
     modifier: Modifier = Modifier,
 ) {
     val label = visuals.hintText
@@ -138,9 +126,9 @@ internal fun YouTubeFullscreenSwipeHintOverlay(
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         if (visuals.isReadyToCommit) {
-                            accentColor.copy(alpha = 0.90f)
+                            colors.accentColor.copy(alpha = 0.90f)
                         } else {
-                            Color.Black.copy(alpha = 0.72f)
+                            colors.previewPillBackground
                         },
                     )
                     .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -170,7 +158,7 @@ internal fun YouTubeFullscreenSwipeHintOverlay(
 
 /**
  * Handles YouTube-style fullscreen behaviour:
- * - Locks the host [Activity] to sensor landscape when entering fullscreen
+ * - Locks the host [Activity] according to [orientation] when entering fullscreen
  * - Hides system status and navigation bars using transient swipe-to-reveal immersive mode
  * - Restores orientation and system bars on exit or disposal
  * - Intercepts the system Back button to exit fullscreen first

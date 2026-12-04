@@ -1,0 +1,132 @@
+package com.youtubeplayer
+
+import androidx.compose.ui.geometry.Offset
+import androidx.media3.exoplayer.ExoPlayer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.lang.reflect.Proxy
+
+class YouTubePlayerLogicTest {
+
+    private fun fakeExoPlayer(initialVolume: Float = 1f): ExoPlayer {
+        var volume = initialVolume
+        return Proxy.newProxyInstance(
+            ExoPlayer::class.java.classLoader,
+            arrayOf(ExoPlayer::class.java),
+        ) { _, method, args ->
+            when (method.name) {
+                "getVolume" -> volume
+                "setVolume" -> {
+                    volume = (args?.firstOrNull() as? Float) ?: volume
+                    Unit
+                }
+                else -> when (method.returnType) {
+                    Boolean::class.javaPrimitiveType -> false
+                    Int::class.javaPrimitiveType -> 0
+                    Long::class.javaPrimitiveType -> 0L
+                    Float::class.javaPrimitiveType -> 1f
+                    else -> null
+                }
+            }
+        } as ExoPlayer
+    }
+
+    @Test
+    fun formatDuration_handlesZeroNegativeMinutesAndHours() {
+        assertEquals("0:00", formatDuration(-5_000L))
+        assertEquals("0:00", formatDuration(0L))
+        assertEquals("0:09", formatDuration(9_500L))
+        assertEquals("12:34", formatDuration((12 * 60 + 34) * 1_000L))
+        assertEquals("1:05:09", formatDuration((3600 + 5 * 60 + 9) * 1_000L))
+    }
+
+    @Test
+    fun formatPlaybackSpeed_formatsNormalAndFractionalValues() {
+        assertEquals("Normal", formatPlaybackSpeed(1.0f))
+        assertEquals("0.25x", formatPlaybackSpeed(0.25f))
+        assertEquals("0.5x", formatPlaybackSpeed(0.5f))
+        assertEquals("1.25x", formatPlaybackSpeed(1.25f))
+        assertEquals("1.5x", formatPlaybackSpeed(1.5f))
+        assertEquals("2x", formatPlaybackSpeed(2.0f))
+    }
+
+    @Test
+    fun clampSeekPosition_clampsWithinBounds() {
+        assertEquals(0L, clampSeekPosition(-10_000L, 60_000L))
+        assertEquals(30_000L, clampSeekPosition(30_000L, 60_000L))
+        assertEquals(60_000L, clampSeekPosition(90_000L, 60_000L))
+        assertEquals(15_000L, clampSeekPosition(15_000L, 0L))
+    }
+
+    @Test
+    fun doubleTapSeekState_accumulatesSameDirectionAndResetsOpposite() {
+        val initial = DoubleTapSeekState()
+        val first = initial.registerSeek(SeekDirection.FORWARD, 10, Offset(100f, 50f))
+        assertEquals(SeekDirection.FORWARD, first.direction)
+        assertEquals(10, first.accumulatedSeconds)
+
+        val second = first.registerSeek(SeekDirection.FORWARD, 10, Offset(110f, 50f))
+        assertEquals(SeekDirection.FORWARD, second.direction)
+        assertEquals(20, second.accumulatedSeconds)
+
+        val switched = second.registerSeek(SeekDirection.BACKWARD, 10, Offset(20f, 50f))
+        assertEquals(SeekDirection.BACKWARD, switched.direction)
+        assertEquals(10, switched.accumulatedSeconds)
+    }
+
+    @Test
+    fun fullscreenSwipeVisuals_enterAndExitCurvesAndHints() {
+        val resting = computeFullscreenSwipeVisuals(isFullscreen = false, enterProgress = 0f, exitProgress = 0f)
+        assertEquals(1f, resting.scale, 0.001f)
+        assertEquals(null, resting.hintText)
+
+        val enterMid = computeFullscreenSwipeVisuals(isFullscreen = false, enterProgress = 0.25f, exitProgress = 0f)
+        assertFalse(enterMid.isReadyToCommit)
+        assertEquals("Swipe up for fullscreen", enterMid.hintText)
+        assertTrue(enterMid.scale > 1f)
+
+        val enterReady = computeFullscreenSwipeVisuals(isFullscreen = false, enterProgress = 0.6f, exitProgress = 0f)
+        assertTrue(enterReady.isReadyToCommit)
+        assertEquals("Release for fullscreen", enterReady.hintText)
+
+        val exitMid = computeFullscreenSwipeVisuals(isFullscreen = true, enterProgress = 0f, exitProgress = 0.25f)
+        assertFalse(exitMid.isReadyToCommit)
+        assertEquals("Swipe down to exit", exitMid.hintText)
+        assertTrue(exitMid.scale < 1f)
+
+        val exitReady = computeFullscreenSwipeVisuals(isFullscreen = true, enterProgress = 0f, exitProgress = 0.6f)
+        assertTrue(exitReady.isReadyToCommit)
+        assertEquals("Release to exit fullscreen", exitReady.hintText)
+        assertTrue(exitReady.cornerRadiusDp.value > 10f)
+    }
+
+    @Test
+    fun playerState_controlMethodsUpdateTelemetryState() {
+        val state = YouTubePlayerState(
+            exoPlayer = fakeExoPlayer(),
+            config = YouTubePlayerConfig(defaultSpeed = 1.25f),
+        )
+        assertEquals(1.25f, state.playbackSpeed, 0.001f)
+        assertTrue(state.areControlsVisible)
+
+        state.hideControls()
+        assertFalse(state.areControlsVisible)
+        state.toggleControls()
+        assertTrue(state.areControlsVisible)
+
+        state.setSpeed(1.75f)
+        assertEquals(1.75f, state.playbackSpeed, 0.001f)
+
+        state.toggleMute(true)
+        assertTrue(state.isMuted)
+        state.toggleMute(false)
+        assertFalse(state.isMuted)
+
+        val hd = VideoQualityOption(id = "1080p", label = "1080p", height = 1080)
+        state.setCustomOptions(qualities = listOf(VideoQualityOption.Auto, hd), captions = null)
+        state.selectQuality(hd)
+        assertEquals(hd, state.currentQuality)
+    }
+}
