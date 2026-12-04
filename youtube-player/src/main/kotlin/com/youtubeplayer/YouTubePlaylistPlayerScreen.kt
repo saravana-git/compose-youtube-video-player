@@ -80,7 +80,7 @@ fun YouTubePlaylistPlayerScreen(
         initialIndex = initialIndex,
         config = config,
     ),
-    fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,
+    fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     enableFullscreenHandling: Boolean = true,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,

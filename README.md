@@ -175,7 +175,7 @@ YouTubeShortsPager(
 YouTubePlaylistPlayerScreen(
     playlist = playlist,
     playlistTitle = "Blender Open Movies",
-    fullscreenOrientation = FullscreenOrientation.LANDSCAPE, // or FullscreenOrientation.PORTRAIT
+    fullscreenOrientation = FullscreenOrientation.UNSPECIFIED, // Follows device orientation by default
 )
 ```
 

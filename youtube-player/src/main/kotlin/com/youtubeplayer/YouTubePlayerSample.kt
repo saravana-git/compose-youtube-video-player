@@ -361,7 +361,7 @@ fun YouTubePlaylistShortsSample(
     YouTubePlaylistPlayerScreen(
         playlist = playlist,
         playlistTitle = "Blender Open Movies",
-        fullscreenOrientation = FullscreenOrientation.LANDSCAPE,
+        fullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
         modifier = modifier,
     )
 }

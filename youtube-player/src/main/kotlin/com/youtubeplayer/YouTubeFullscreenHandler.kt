@@ -182,24 +182,32 @@ fun YouTubeFullscreenEffect(
         val originalOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
         if (isFullscreen && activity != null && window != null) {
-            activity.requestedOrientation = when (orientation) {
-                FullscreenOrientation.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                FullscreenOrientation.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                FullscreenOrientation.UNSPECIFIED -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            when (orientation) {
+                FullscreenOrientation.LANDSCAPE -> {
+                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                }
+                FullscreenOrientation.PORTRAIT -> {
+                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                }
+                FullscreenOrientation.UNSPECIFIED -> Unit
             }
             val insetsController = WindowCompat.getInsetsController(window, view)
             insetsController.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             insetsController.hide(WindowInsetsCompat.Type.systemBars())
         } else if (activity != null && window != null) {
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            if (orientation != FullscreenOrientation.UNSPECIFIED) {
+                activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
             val insetsController = WindowCompat.getInsetsController(window, view)
             insetsController.show(WindowInsetsCompat.Type.systemBars())
         }
 
         onDispose {
             if (isFullscreen && activity != null && window != null) {
-                activity.requestedOrientation = originalOrientation
+                if (orientation != FullscreenOrientation.UNSPECIFIED) {
+                    activity.requestedOrientation = originalOrientation
+                }
                 val insetsController = WindowCompat.getInsetsController(window, view)
                 insetsController.show(WindowInsetsCompat.Type.systemBars())
             }
