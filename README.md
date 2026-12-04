@@ -52,7 +52,7 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha2")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha3")
 }
 ```
 
