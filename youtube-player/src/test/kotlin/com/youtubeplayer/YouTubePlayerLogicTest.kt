@@ -138,6 +138,17 @@ class YouTubePlayerLogicTest {
 
         state.markTransitionToIndex(1)
         assertEquals(1, state.currentIndex)
+        assertTrue(state.awaitingMediaTransition)
+        assertFalse(state.isFirstFrameRendered)
+
+        // Premature onRenderedFirstFrame while still awaiting MediaItem switch must be ignored.
+        state.onRenderedFirstFrameCallback()
+        assertFalse(state.isFirstFrameRendered)
+
+        // Once MediaItem transitions to the new item, awaitingMediaTransition clears but shutter stays up until frame 0.
+        val nextItem = androidx.media3.common.MediaItem.Builder().setMediaId("next").build()
+        state.onExternalMediaChanged(nextItem, androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
+        assertFalse(state.awaitingMediaTransition)
         assertFalse(state.isFirstFrameRendered)
     }
 }

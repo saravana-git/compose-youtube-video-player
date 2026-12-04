@@ -257,9 +257,9 @@ internal fun YouTubeShortsPager(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items[page]
-            // Only mount the live PlayerView on the page ExoPlayer is actually playing so the
-            // previous video can never appear on an incoming page mid-swipe.
-            val isActivePlayerPage = page == playerState.currentIndex
+            // Only mount the live PlayerView once ExoPlayer has actually transitioned to this page
+            // so neither mid-drag pages nor async external onPageChanged loads can show the old video.
+            val isActivePlayerPage = page == playerState.currentIndex && !playerState.awaitingMediaTransition
 
             if (isActivePlayerPage) {
                 Box(modifier = Modifier.fillMaxSize()) {

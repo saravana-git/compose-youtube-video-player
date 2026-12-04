@@ -79,6 +79,15 @@ class YouTubePlayerState(
     var isFirstFrameRendered: Boolean by mutableStateOf(false)
         internal set
 
+    /**
+     * `true` between a pager swipe settling and Media3 actually switching its active [MediaItem]
+     * (particularly when a host app loads the next video asynchronously inside `onPageChanged`).
+     * While `true`, `PlayerView` is withheld from the incoming page so the previous video can never render on it.
+     */
+    internal var awaitingMediaTransition: Boolean by mutableStateOf(false)
+    internal var transitionPreviousMediaItem: MediaItem? = null
+    internal var transitionPreviousMediaIndex: Int = -1
+
     var errorMessage: String? by mutableStateOf(null)
         internal set
 
@@ -156,11 +165,13 @@ class YouTubePlayerState(
         playlist = items
         if (items.isEmpty()) {
             currentIndex = 0
+            awaitingMediaTransition = false
             isFirstFrameRendered = false
             exoPlayer.clearMediaItems()
             return
         }
         val safeIndex = startIndex.coerceIn(0, items.lastIndex)
+        awaitingMediaTransition = false
         isFirstFrameRendered = false
         currentIndex = safeIndex
         errorMessage = null
@@ -173,15 +184,46 @@ class YouTubePlayerState(
     }
 
     /**
-     * Marks an incoming page transition before invoking an external page-change callback,
-     * ensuring the transition shutter masks the surface until the new video's first frame renders.
+     * Marks an incoming page transition before invoking an external `onPageChanged` callback.
+     * Pauses the previous video immediately and withholds surface attachment until Media3 actually
+     * transitions to the new [MediaItem] (preventing the previous video from appearing during async loads).
      */
     internal fun markTransitionToIndex(index: Int) {
         if (index != currentIndex) {
+            transitionPreviousMediaItem = exoPlayer.currentMediaItem
+            transitionPreviousMediaIndex = exoPlayer.currentMediaItemIndex
+            awaitingMediaTransition = true
             isFirstFrameRendered = false
             currentIndex = index
             errorMessage = null
             isEnded = false
+            exoPlayer.pause()
+        }
+    }
+
+    internal fun onExternalMediaChanged(mediaItem: MediaItem?, reason: Int) {
+        if (awaitingMediaTransition) {
+            val itemChanged = mediaItem !== transitionPreviousMediaItem ||
+                exoPlayer.currentMediaItemIndex != transitionPreviousMediaIndex
+            if (itemChanged) {
+                awaitingMediaTransition = false
+                transitionPreviousMediaItem = null
+                transitionPreviousMediaIndex = -1
+            }
+        }
+        if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+            isFirstFrameRendered = false
+        }
+        syncMediaItemIndex()
+        syncProgressFromPlayer()
+    }
+
+    internal fun onRenderedFirstFrameCallback() {
+        if (awaitingMediaTransition) return
+        if (exoPlayer.playbackState != Player.STATE_READY) return
+        val itemMatches = exoPlayer.mediaItemCount <= 1 || exoPlayer.currentMediaItemIndex == currentIndex
+        if (itemMatches) {
+            isFirstFrameRendered = true
         }
     }
 
@@ -193,6 +235,7 @@ class YouTubePlayerState(
         val count = if (playlist.isNotEmpty()) playlist.size else exoPlayer.mediaItemCount
         if (index !in 0 until count) return
         val switchingItem = index != currentIndex || exoPlayer.currentMediaItemIndex != index
+        awaitingMediaTransition = false
         if (switchingItem) {
             isFirstFrameRendered = false
         }
@@ -496,12 +539,16 @@ class YouTubePlayerState(
         durationMs = if (rawDuration != C.TIME_UNSET && rawDuration > 0L) rawDuration else 0L
 
         if (!isFirstFrameRendered &&
+            !awaitingMediaTransition &&
             exoPlayer.playbackState == Player.STATE_READY &&
             exoPlayer.isPlaying &&
-            currentPositionMs > 250L &&
-            (playlist.isEmpty() || exoPlayer.currentMediaItemIndex == currentIndex)
+            (exoPlayer.mediaItemCount <= 1 || exoPlayer.currentMediaItemIndex == currentIndex)
         ) {
-            isFirstFrameRendered = true
+            val hasVideoTrack = exoPlayer.currentTracks.containsType(C.TRACK_TYPE_VIDEO)
+            // Audio-only streams never fire onRenderedFirstFrame(); video streams get a 1.5s failsafe only.
+            if (!hasVideoTrack || currentPositionMs > 1_500L) {
+                isFirstFrameRendered = true
+            }
         }
     }
 
@@ -726,18 +773,26 @@ private fun AttachYouTubePlayerEffects(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
-                    state.isFirstFrameRendered = false
+                state.onExternalMediaChanged(mediaItem, reason)
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                if (state.awaitingMediaTransition) {
+                    val currentItem = state.exoPlayer.currentMediaItem
+                    val currentPlayerIndex = state.exoPlayer.currentMediaItemIndex
+                    if (currentItem !== state.transitionPreviousMediaItem ||
+                        currentPlayerIndex != state.transitionPreviousMediaIndex
+                    ) {
+                        state.awaitingMediaTransition = false
+                        state.transitionPreviousMediaItem = null
+                        state.transitionPreviousMediaIndex = -1
+                        state.isFirstFrameRendered = false
+                    }
                 }
-                state.syncMediaItemIndex()
-                state.syncProgressFromPlayer()
             }
 
             override fun onRenderedFirstFrame() {
-                val playerIndex = state.exoPlayer.currentMediaItemIndex
-                if (state.playlist.isEmpty() || playerIndex == state.currentIndex) {
-                    state.isFirstFrameRendered = true
-                }
+                state.onRenderedFirstFrameCallback()
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -751,6 +806,7 @@ private fun AttachYouTubePlayerEffects(
             override fun onPlayerError(error: PlaybackException) {
                 state.errorMessage = error.localizedMessage ?: "Playback failed. Tap to retry."
                 state.isBuffering = false
+                state.awaitingMediaTransition = false
                 state.isFirstFrameRendered = true
                 state.showControls()
             }

@@ -3,9 +3,13 @@ package com.youtubeplayer
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -297,6 +301,20 @@ fun YouTubeVideoPlayer(
                     modifier = Modifier.fillMaxSize(),
                     useTextureView = config.useTextureView,
                 )
+
+                // Mask stale frames on the surface until Media3 renders frame 0 of the current item.
+                AnimatedVisibility(
+                    visible = !playerState.isFirstFrameRendered,
+                    enter = EnterTransition.None,
+                    exit = fadeOut(tween(100)),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black),
+                    )
+                }
             }
 
             if (enableGestures) {
