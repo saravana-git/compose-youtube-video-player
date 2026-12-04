@@ -1,5 +1,6 @@
 package com.youtubeplayer
 
+import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.Animatable
@@ -39,6 +40,11 @@ import kotlinx.coroutines.launch
 /**
  * Low-level Media3 [PlayerView] surface wrapper with built-in controller disabled
  * so Compose controls and subtitle rendering stay cleanly separated.
+ *
+ * Uses a `TextureView`-backed [PlayerView] by default ([useTextureView] = true) so
+ * vertical pager swipes, rounded corners, and Compose preview overlays composite without
+ * `SurfaceView` z-order bleeding or stale-frame flashes. Set [useTextureView] = false for
+ * DRM streams requiring a secure `SurfaceView`.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -46,11 +52,19 @@ fun YouTubeVideoSurface(
     exoPlayer: ExoPlayer,
     modifier: Modifier = Modifier,
     resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
+    useTextureView: Boolean = true,
 ) {
     AndroidView(
         factory = { context ->
-            PlayerView(context).apply {
+            val playerView = if (useTextureView) {
+                LayoutInflater.from(context)
+                    .inflate(R.layout.youtube_player_texture_view, null, false) as PlayerView
+            } else {
+                PlayerView(context)
+            }
+            playerView.apply {
                 useController = false
+                setKeepContentOnPlayerReset(false)
                 this.resizeMode = resizeMode
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -281,6 +295,7 @@ fun YouTubeVideoPlayer(
                 YouTubeVideoSurface(
                     exoPlayer = exoPlayer,
                     modifier = Modifier.fillMaxSize(),
+                    useTextureView = config.useTextureView,
                 )
             }
 

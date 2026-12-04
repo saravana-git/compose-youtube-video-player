@@ -71,6 +71,14 @@ class YouTubePlayerState(
     var isEnded: Boolean by mutableStateOf(false)
         internal set
 
+    /**
+     * `true` once Media3 has rendered the first video frame for [currentIndex].
+     * Resets to `false` atomically on every item transition so swiping between videos never
+     * flashes a stale frame from the previous video.
+     */
+    var isFirstFrameRendered: Boolean by mutableStateOf(false)
+        internal set
+
     var errorMessage: String? by mutableStateOf(null)
         internal set
 
@@ -148,10 +156,12 @@ class YouTubePlayerState(
         playlist = items
         if (items.isEmpty()) {
             currentIndex = 0
+            isFirstFrameRendered = false
             exoPlayer.clearMediaItems()
             return
         }
         val safeIndex = startIndex.coerceIn(0, items.lastIndex)
+        isFirstFrameRendered = false
         currentIndex = safeIndex
         errorMessage = null
         isEnded = false
@@ -163,12 +173,29 @@ class YouTubePlayerState(
     }
 
     /**
+     * Marks an incoming page transition before invoking an external page-change callback,
+     * ensuring the transition shutter masks the surface until the new video's first frame renders.
+     */
+    internal fun markTransitionToIndex(index: Int) {
+        if (index != currentIndex) {
+            isFirstFrameRendered = false
+            currentIndex = index
+            errorMessage = null
+            isEnded = false
+        }
+    }
+
+    /**
      * Switches playback to [index] without re-preparing an already-buffered Media3 queue
      * (preserving gapless pre-buffering for Shorts/queue swipes).
      */
     fun playItemAt(index: Int, playWhenReady: Boolean = true) {
         val count = if (playlist.isNotEmpty()) playlist.size else exoPlayer.mediaItemCount
         if (index !in 0 until count) return
+        val switchingItem = index != currentIndex || exoPlayer.currentMediaItemIndex != index
+        if (switchingItem) {
+            isFirstFrameRendered = false
+        }
         currentIndex = index
         errorMessage = null
         isEnded = false
@@ -467,6 +494,15 @@ class YouTubePlayerState(
         bufferedPositionMs = exoPlayer.bufferedPosition.coerceAtLeast(0L)
         val rawDuration = exoPlayer.duration
         durationMs = if (rawDuration != C.TIME_UNSET && rawDuration > 0L) rawDuration else 0L
+
+        if (!isFirstFrameRendered &&
+            exoPlayer.playbackState == Player.STATE_READY &&
+            exoPlayer.isPlaying &&
+            currentPositionMs > 250L &&
+            (playlist.isEmpty() || exoPlayer.currentMediaItemIndex == currentIndex)
+        ) {
+            isFirstFrameRendered = true
+        }
     }
 
     internal fun syncMediaItemIndex() {
@@ -690,8 +726,18 @@ private fun AttachYouTubePlayerEffects(
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                    state.isFirstFrameRendered = false
+                }
                 state.syncMediaItemIndex()
                 state.syncProgressFromPlayer()
+            }
+
+            override fun onRenderedFirstFrame() {
+                val playerIndex = state.exoPlayer.currentMediaItemIndex
+                if (state.playlist.isEmpty() || playerIndex == state.currentIndex) {
+                    state.isFirstFrameRendered = true
+                }
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -705,6 +751,7 @@ private fun AttachYouTubePlayerEffects(
             override fun onPlayerError(error: PlaybackException) {
                 state.errorMessage = error.localizedMessage ?: "Playback failed. Tap to retry."
                 state.isBuffering = false
+                state.isFirstFrameRendered = true
                 state.showControls()
             }
         }
@@ -713,6 +760,8 @@ private fun AttachYouTubePlayerEffects(
         state.isPlaying = state.exoPlayer.isPlaying
         state.isBuffering = state.exoPlayer.playbackState == Player.STATE_BUFFERING
         state.isEnded = state.exoPlayer.playbackState == Player.STATE_ENDED
+        state.isFirstFrameRendered = state.exoPlayer.playbackState == Player.STATE_READY &&
+            state.exoPlayer.currentPosition > 0L
         state.playbackSpeed = state.exoPlayer.playbackParameters.speed
         state.syncTracksFromPlayer(state.exoPlayer.currentTracks)
         state.syncProgressFromPlayer()

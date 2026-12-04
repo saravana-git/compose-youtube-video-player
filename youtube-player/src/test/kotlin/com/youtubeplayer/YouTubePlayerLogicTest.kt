@@ -129,4 +129,15 @@ class YouTubePlayerLogicTest {
         state.selectQuality(hd)
         assertEquals(hd, state.currentQuality)
     }
+
+    @Test
+    fun playerState_resetsFirstFrameRenderedOnItemTransition() {
+        val state = YouTubePlayerState(exoPlayer = fakeExoPlayer())
+        state.isFirstFrameRendered = true
+        assertTrue(state.isFirstFrameRendered)
+
+        state.markTransitionToIndex(1)
+        assertEquals(1, state.currentIndex)
+        assertFalse(state.isFirstFrameRendered)
+    }
 }

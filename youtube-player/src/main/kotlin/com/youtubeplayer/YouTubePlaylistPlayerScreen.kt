@@ -1,6 +1,7 @@
 package com.youtubeplayer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -229,6 +230,7 @@ internal fun YouTubeShortsPager(
             .collect { settledPage ->
                 if (settledPage in items.indices && settledPage != playerState.currentIndex) {
                     if (onPageChanged != null) {
+                        playerState.markTransitionToIndex(settledPage)
                         onPageChanged(settledPage)
                     } else {
                         playerState.playItemAt(settledPage)
@@ -255,47 +257,71 @@ internal fun YouTubeShortsPager(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items[page]
-            val isCurrentPage = page == pagerState.currentPage
+            // Only mount the live PlayerView on the page ExoPlayer is actually playing so the
+            // previous video can never appear on an incoming page mid-swipe.
+            val isActivePlayerPage = page == playerState.currentIndex
 
-            if (isCurrentPage) {
-                YouTubeVideoPlayer(
-                    exoPlayer = playerState.exoPlayer,
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    modifier = Modifier.fillMaxSize(),
-                    config = playerState.config,
-                    playerState = playerState,
-                    colors = colors,
-                    currentIndex = page,
-                    queueSize = items.size,
-                    isFullscreen = true,
-                    onPrevious = if (page > 0) {
-                        { scope.launch { pagerState.animateScrollToPage(page - 1) } }
-                    } else {
-                        null
-                    },
-                    onNext = if (page < items.lastIndex) {
-                        { scope.launch { pagerState.animateScrollToPage(page + 1) } }
-                    } else {
-                        null
-                    },
-                    onToggleFullscreen = {
-                        onExitFullscreen?.invoke() ?: playerState.exitFullscreen()
-                    },
-                    onBack = onExitFullscreen ?: { playerState.exitFullscreen() },
-                    topBarActions = topBarActions,
-                    bottomBarActions = bottomBarActions,
-                    videoOverlay = videoOverlay,
-                    onQualitySelected = onQualitySelected,
-                    onCaptionSelected = onCaptionSelected,
-                    enableFullscreenHandling = false,
-                    enableGestures = true,
-                    enableSwipeFullscreen = false,
-                    showControlsOverlay = !pagerState.isScrollInProgress,
-                    videoSurfaceOverride = videoSurfaceOverride?.let { override ->
-                        { mod -> override(item, mod) }
-                    },
-                )
+            if (isActivePlayerPage) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    YouTubeVideoPlayer(
+                        exoPlayer = playerState.exoPlayer,
+                        title = item.title,
+                        subtitle = item.subtitle,
+                        modifier = Modifier.fillMaxSize(),
+                        config = playerState.config,
+                        playerState = playerState,
+                        colors = colors,
+                        currentIndex = page,
+                        queueSize = items.size,
+                        isFullscreen = true,
+                        onPrevious = if (page > 0) {
+                            { scope.launch { pagerState.animateScrollToPage(page - 1) } }
+                        } else {
+                            null
+                        },
+                        onNext = if (page < items.lastIndex) {
+                            { scope.launch { pagerState.animateScrollToPage(page + 1) } }
+                        } else {
+                            null
+                        },
+                        onToggleFullscreen = {
+                            onExitFullscreen?.invoke() ?: playerState.exitFullscreen()
+                        },
+                        onBack = onExitFullscreen ?: { playerState.exitFullscreen() },
+                        topBarActions = topBarActions,
+                        bottomBarActions = bottomBarActions,
+                        videoOverlay = videoOverlay,
+                        onQualitySelected = onQualitySelected,
+                        onCaptionSelected = onCaptionSelected,
+                        enableFullscreenHandling = false,
+                        enableGestures = true,
+                        enableSwipeFullscreen = false,
+                        showControlsOverlay = !pagerState.isScrollInProgress,
+                        videoSurfaceOverride = videoSurfaceOverride?.let { override ->
+                            { mod -> override(item, mod) }
+                        },
+                    )
+
+                    // Mask stale decoder frames until Media3 fires onRenderedFirstFrame() for this page.
+                    AnimatedVisibility(
+                        visible = videoSurfaceOverride == null && !playerState.isFirstFrameRendered,
+                        enter = EnterTransition.None,
+                        exit = fadeOut(tween(120)),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (fullscreenPreviewContent != null) {
+                            fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
+                        } else {
+                            DefaultFullscreenShortsPreviewPage(
+                                item = item,
+                                index = page,
+                                total = items.size,
+                                isNext = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
             } else {
                 if (fullscreenPreviewContent != null) {
                     fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
@@ -304,7 +330,7 @@ internal fun YouTubeShortsPager(
                         item = item,
                         index = page,
                         total = items.size,
-                        isNext = page > pagerState.currentPage,
+                        isNext = page > playerState.currentIndex,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
