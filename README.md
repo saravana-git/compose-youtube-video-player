@@ -38,7 +38,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ### Via JitPack
 
-- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha4)
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha5)
 - **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
@@ -57,7 +57,7 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha4")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha5")
 }
 ```
 
