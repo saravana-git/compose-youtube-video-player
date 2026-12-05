@@ -161,15 +161,21 @@ YouTubeVideoPlayer(
 )
 ```
 
-### 3. Gapless YouTube Shorts Vertical Feed (`YouTubeShortsPager`)
+### 3. Gapless YouTube Shorts Vertical Feed (`YouTubeShortsPager`) with Instant Pre-Caching
 
 ```kotlin
-// Pre-populate ExoPlayer queue so Media3 buffers the next video in the background
-// exoPlayer.setMediaSources(mediaSources); exoPlayer.prepare()
+// Built-in managed players enable fast-start buffering + LRU disk pre-caching automatically.
+// For external ExoPlayer instances (e.g. custom OkHttpDataSource auth), wrap your factory in 2 lines:
+val cachedFactory = YouTubePlayerCache.createCachedDataSourceFactory(context, okHttpDataSourceFactory)
+val exoPlayer = ExoPlayer.Builder(context)
+    .setLoadControl(YouTubePlayerCache.createFastStartLoadControl())
+    .setMediaSourceFactory(DefaultMediaSourceFactory(cachedFactory))
+    .build()
 
 YouTubeShortsPager(
     exoPlayer = exoPlayer,
     items = shortsItems,
+    prefetchCacheDataSourceFactory = cachedFactory, // Prefetches next (+1, +2) and prev (-1) videos automatically
     onPageChanged = { page -> exoPlayer.seekTo(page, 0L) },
 )
 ```
@@ -189,6 +195,7 @@ YouTubePlaylistPlayerScreen(
 | Module / File | Responsibility |
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
+| `YouTubePlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
 | `YouTubePlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
 | `YouTubePlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |

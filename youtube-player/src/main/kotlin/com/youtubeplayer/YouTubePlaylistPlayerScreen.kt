@@ -1,5 +1,6 @@
 package com.youtubeplayer
 
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
@@ -7,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -55,7 +59,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -156,6 +163,7 @@ fun YouTubePlaylistPlayerScreen(
  * Host apps can pre-populate `exoPlayer.setMediaSources(queue)` so Media3 automatically pre-buffers
  * upcoming videos in the background for zero-spinner vertical swiping.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun YouTubeShortsPager(
     exoPlayer: ExoPlayer,
@@ -164,6 +172,7 @@ fun YouTubeShortsPager(
     config: YouTubePlayerConfig = YouTubePlayerConfig(),
     playerState: YouTubePlayerState = rememberYouTubePlayerState(exoPlayer = exoPlayer, config = config),
     colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     onPageChanged: ((Int) -> Unit)? = null,
     onExitFullscreen: (() -> Unit)? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
@@ -179,6 +188,7 @@ fun YouTubeShortsPager(
         playerState = playerState,
         colors = colors,
         modifier = modifier,
+        prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
         onPageChanged = onPageChanged,
         onExitFullscreen = onExitFullscreen,
         onQualitySelected = onQualitySelected,
@@ -191,6 +201,7 @@ fun YouTubeShortsPager(
     )
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 internal fun YouTubeShortsPager(
     items: List<YouTubeVideoItem>,
@@ -198,6 +209,7 @@ internal fun YouTubeShortsPager(
     modifier: Modifier = Modifier,
     colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     initialPageOffsetFraction: Float = 0f,
+    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     onPageChanged: ((Int) -> Unit)? = null,
     onExitFullscreen: (() -> Unit)? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
@@ -217,6 +229,18 @@ internal fun YouTubeShortsPager(
         initialPageOffsetFraction = initialPageOffsetFraction,
         pageCount = { items.size },
     )
+    val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
+
+    fun commitPageSwitch(targetIndex: Int) {
+        if (targetIndex in items.indices && targetIndex != playerState.currentIndex) {
+            if (onPageChanged != null) {
+                playerState.markTransitionToIndex(targetIndex)
+                onPageChanged(targetIndex)
+            } else {
+                playerState.playItemAt(targetIndex)
+            }
+        }
+    }
 
     LaunchedEffect(pagerState.isScrollInProgress) {
         if (pagerState.isScrollInProgress && playerState.areControlsVisible) {
@@ -224,18 +248,24 @@ internal fun YouTubeShortsPager(
         }
     }
 
+    // Commit immediately on finger-up using targetPage (starts seeking & decoding DURING the fling
+    // deceleration instead of waiting ~350-450ms for settledPage to finish animating).
+    LaunchedEffect(pagerState, items.size, isDragged) {
+        if (!isDragged) {
+            snapshotFlow { pagerState.targetPage }
+                .distinctUntilChanged()
+                .collect { targetPage ->
+                    commitPageSwitch(targetPage)
+                }
+        }
+    }
+
+    // Fallback sync on settledPage for programmatic or edge-case settles.
     LaunchedEffect(pagerState, items.size) {
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { settledPage ->
-                if (settledPage in items.indices && settledPage != playerState.currentIndex) {
-                    if (onPageChanged != null) {
-                        playerState.markTransitionToIndex(settledPage)
-                        onPageChanged(settledPage)
-                    } else {
-                        playerState.playItemAt(settledPage)
-                    }
-                }
+                commitPageSwitch(settledPage)
             }
     }
 
@@ -244,6 +274,25 @@ internal fun YouTubeShortsPager(
         if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
             pagerState.animateScrollToPage(target)
         }
+    }
+
+    // Optional background prefetching when an external ExoPlayer caller passes a CacheDataSource.Factory.
+    LaunchedEffect(
+        prefetchCacheDataSourceFactory,
+        items,
+        playerState.currentIndex,
+        playerState.config.enablePreCaching,
+        playerState.config.prefetchBytesPerVideo,
+    ) {
+        val factory = prefetchCacheDataSourceFactory ?: return@LaunchedEffect
+        if (!playerState.config.enablePreCaching || items.size <= 1) return@LaunchedEffect
+        delay(200L)
+        YouTubePlayerCache.prefetchPlaylistNeighbors(
+            items = items,
+            currentIndex = playerState.currentIndex,
+            cacheDataSourceFactory = factory,
+            prefetchBytesPerVideo = playerState.config.prefetchBytesPerVideo,
+        )
     }
 
     Box(
@@ -317,6 +366,7 @@ internal fun YouTubeShortsPager(
                                 index = page,
                                 total = items.size,
                                 isNext = true,
+                                isLoading = true,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -331,6 +381,7 @@ internal fun YouTubeShortsPager(
                         index = page,
                         total = items.size,
                         isNext = page > playerState.currentIndex,
+                        isLoading = page == playerState.currentIndex && playerState.awaitingMediaTransition,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -644,6 +695,7 @@ private fun DefaultFullscreenShortsPreviewPage(
     total: Int,
     isNext: Boolean,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
 ) {
     val gradient = when (index % 4) {
         0 -> listOf(Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364))
@@ -657,28 +709,30 @@ private fun DefaultFullscreenShortsPreviewPage(
             .background(Brush.verticalGradient(gradient))
             .padding(24.dp),
     ) {
-        Surface(
-            modifier = Modifier.align(Alignment.TopCenter),
-            shape = RoundedCornerShape(16.dp),
-            color = Color.Black.copy(alpha = 0.55f),
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        if (!isLoading) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopCenter),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.Black.copy(alpha = 0.55f),
             ) {
-                Icon(
-                    imageVector = if (isNext) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = if (isNext) "Up Next • ${index + 1} / $total" else "Previous • ${index + 1} / $total",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (isNext) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isNext) "Up Next • ${index + 1} / $total" else "Previous • ${index + 1} / $total",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
             }
         }
 
@@ -693,12 +747,20 @@ private fun DefaultFullscreenShortsPreviewPage(
                     .background(Color.Black.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(34.dp),
-                )
+                if (isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(28.dp),
+                        color = Color.White,
+                        strokeWidth = 2.8.dp,
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp),
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(

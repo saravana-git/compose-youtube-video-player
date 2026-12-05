@@ -709,10 +709,27 @@ fun rememberYouTubePlayerState(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val state = remember(externalPlayer, dataSourceFactory, config) {
+    val cachedDataSourceFactory = remember(context, dataSourceFactory, config.enablePreCaching, externalPlayer) {
+        if (externalPlayer == null && config.enablePreCaching) {
+            YouTubePlayerCache.createCachedDataSourceFactory(
+                context = context.applicationContext,
+                upstreamFactory = dataSourceFactory,
+            )
+        } else {
+            null
+        }
+    }
+
+    val state = remember(externalPlayer, dataSourceFactory, cachedDataSourceFactory, config) {
         val player = externalPlayer ?: ExoPlayer.Builder(context.applicationContext).apply {
-            if (dataSourceFactory != null) {
-                setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
+            setLoadControl(
+                YouTubePlayerCache.createFastStartLoadControl(
+                    bufferForPlaybackMs = config.bufferForPlaybackMs,
+                ),
+            )
+            val effectiveFactory = cachedDataSourceFactory ?: dataSourceFactory
+            if (effectiveFactory != null) {
+                setMediaSourceFactory(DefaultMediaSourceFactory(effectiveFactory))
             }
         }.build()
         YouTubePlayerState(
@@ -730,6 +747,26 @@ fun rememberYouTubePlayerState(
                 state.setSpeed(config.defaultSpeed)
             }
         }
+    }
+
+    // Background neighbor pre-caching: after the current video begins loading, prefetch the
+    // leading bytes of next (+1, +2) and previous (-1) videos into the shared LRU disk cache.
+    LaunchedEffect(
+        cachedDataSourceFactory,
+        state.playlist,
+        state.currentIndex,
+        config.enablePreCaching,
+        config.prefetchBytesPerVideo,
+    ) {
+        val factory = cachedDataSourceFactory ?: return@LaunchedEffect
+        if (!config.enablePreCaching || state.playlist.size <= 1) return@LaunchedEffect
+        delay(200L)
+        YouTubePlayerCache.prefetchPlaylistNeighbors(
+            items = state.playlist,
+            currentIndex = state.currentIndex,
+            cacheDataSourceFactory = factory,
+            prefetchBytesPerVideo = config.prefetchBytesPerVideo,
+        )
     }
 
     AttachYouTubePlayerEffects(

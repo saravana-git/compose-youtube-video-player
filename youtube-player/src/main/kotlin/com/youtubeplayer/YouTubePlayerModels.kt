@@ -97,6 +97,9 @@ data class YouTubePlayerConfig(
     val autoPlay: Boolean = true,
     val pauseOnLifecycleStop: Boolean = true,
     val useTextureView: Boolean = true,
+    val enablePreCaching: Boolean = true,
+    val prefetchBytesPerVideo: Long = 2L * 1024L * 1024L,
+    val bufferForPlaybackMs: Int = 500,
 )
 
 /**

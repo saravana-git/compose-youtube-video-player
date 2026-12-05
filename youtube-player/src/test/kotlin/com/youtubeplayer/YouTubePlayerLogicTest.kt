@@ -151,4 +151,19 @@ class YouTubePlayerLogicTest {
         assertFalse(state.awaitingMediaTransition)
         assertFalse(state.isFirstFrameRendered)
     }
+
+    @Test
+    fun prefetchHelpers_prioritizeNextThenPreviousAndFilterAdaptiveOrLocalUris() {
+        assertEquals(listOf(2, 3, 0), computePrefetchIndices(currentIndex = 1, totalCount = 5))
+        assertEquals(listOf(1, 2), computePrefetchIndices(currentIndex = 0, totalCount = 5))
+        assertEquals(listOf(3), computePrefetchIndices(currentIndex = 4, totalCount = 5))
+        assertEquals(emptyList<Int>(), computePrefetchIndices(currentIndex = 0, totalCount = 1))
+
+        assertTrue(isPrefetchableUri("https://cdn.example.com/video.mp4?token=abc"))
+        assertTrue(isPrefetchableUri("http://192.168.1.5:9999/scene/12/stream"))
+        assertFalse(isPrefetchableUri("https://cdn.example.com/master.m3u8?token=abc"))
+        assertFalse(isPrefetchableUri("https://cdn.example.com/manifest.mpd"))
+        assertFalse(isPrefetchableUri("file:///sdcard/video.mp4"))
+        assertFalse(isPrefetchableUri("content://media/external/video/1"))
+    }
 }
