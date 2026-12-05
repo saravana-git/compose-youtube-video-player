@@ -66,7 +66,7 @@ afterEvaluate {
             register<MavenPublication>("release") {
                 groupId = project.findProperty("GROUP_ID")?.toString() ?: "com.github.saravana-git"
                 artifactId = project.findProperty("ARTIFACT_ID")?.toString() ?: "compose-youtube-video-player"
-                version = project.findProperty("VERSION")?.toString() ?: "1.0.0-alpha3"
+                version = project.findProperty("VERSION")?.toString() ?: "1.0.0-alpha4"
 
                 from(components["release"])
 
