@@ -187,8 +187,18 @@ YouTubePlaylistPlayerScreen(
     playlist = playlist,
     playlistTitle = "Blender Open Movies",
     fullscreenOrientation = FullscreenOrientation.UNSPECIFIED, // Follows device orientation by default
+    prefetchCacheDataSourceFactory = cachedFactory, // Optional: pass when supplying your own external ExoPlayer
 )
 ```
+
+## Consumer Performance Checklist
+
+For the best swipe and startup experience (especially with external `ExoPlayer` instances or local-network MP4 servers), see the full **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)**:
+
+- **Wire fast-start `LoadControl`:** Use `YouTubePlayerCache.createFastStartLoadControl(bufferForPlaybackMs = 250)` for LAN MP4s (or `500ms` for WAN) instead of Media3's `2500ms` default.
+- **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` (e.g., singleton `OkHttpClient` + `OkHttpDataSource.Factory`) with `YouTubePlayerCache.createCachedDataSourceFactory(...)` and pass it to `prefetchCacheDataSourceFactory`.
+- **Pre-load the queue once:** Call `exoPlayer.setMediaItems(queue)` + `prepare()` once and use `exoPlayer.seekTo(page, 0L)` on swipe rather than calling `setMediaItem` + `prepare()` on every swipe.
+- **High-bitrate / LAN MP4s:** Increase `YouTubePlayerConfig.prefetchBytesPerVideo` to `4 MB`+ for 1080p/4K files and prefer `faststart` MP4s (`moov` atom at file start).
 
 ## Library Structure
 

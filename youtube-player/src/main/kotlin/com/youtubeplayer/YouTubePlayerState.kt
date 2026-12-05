@@ -220,7 +220,8 @@ class YouTubePlayerState(
 
     internal fun onRenderedFirstFrameCallback() {
         if (awaitingMediaTransition) return
-        if (exoPlayer.playbackState != Player.STATE_READY) return
+        // Note: Media3 intentionally renders frame 0 and fires onRenderedFirstFrame() while
+        // playbackState is still STATE_BUFFERING, before bufferForPlaybackMs completes.
         val itemMatches = exoPlayer.mediaItemCount <= 1 || exoPlayer.currentMediaItemIndex == currentIndex
         if (itemMatches) {
             isFirstFrameRendered = true

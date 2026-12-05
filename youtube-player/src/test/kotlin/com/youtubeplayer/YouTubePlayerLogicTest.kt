@@ -150,6 +150,11 @@ class YouTubePlayerLogicTest {
         state.onExternalMediaChanged(nextItem, androidx.media3.common.Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)
         assertFalse(state.awaitingMediaTransition)
         assertFalse(state.isFirstFrameRendered)
+
+        // Media3 fires onRenderedFirstFrame() even while playbackState is still STATE_BUFFERING;
+        // once awaitingMediaTransition is false, the first frame must be revealed immediately.
+        state.onRenderedFirstFrameCallback()
+        assertTrue(state.isFirstFrameRendered)
     }
 
     @Test

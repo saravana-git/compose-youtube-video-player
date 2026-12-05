@@ -74,6 +74,7 @@ import kotlinx.coroutines.launch
  * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) so users can
  *   swipe **up** for the next video and **down** for the previous video with gapless Media3 queue playback.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun YouTubePlaylistPlayerScreen(
     playlist: List<YouTubeVideoItem>,
@@ -89,6 +90,7 @@ fun YouTubePlaylistPlayerScreen(
     ),
     fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     enableFullscreenHandling: Boolean = true,
+    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
@@ -130,6 +132,7 @@ fun YouTubePlaylistPlayerScreen(
             playerState = playerState,
             colors = colors,
             modifier = modifier,
+            prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
             onExitFullscreen = { playerState.exitFullscreen() },
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
