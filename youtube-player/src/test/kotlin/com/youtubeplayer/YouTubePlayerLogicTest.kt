@@ -171,4 +171,26 @@ class YouTubePlayerLogicTest {
         assertFalse(isPrefetchableUri("file:///sdcard/video.mp4"))
         assertFalse(isPrefetchableUri("content://media/external/video/1"))
     }
+
+    @Test
+    fun thumbnailHelpers_computeDownsamplingAndCacheKeys() {
+        assertEquals(1, computeInSampleSize(width = 1080, height = 720, maxDimension = 1080))
+        assertEquals(2, computeInSampleSize(width = 3840, height = 2160, maxDimension = 1080))
+        assertEquals(4, computeInSampleSize(width = 7680, height = 4320, maxDimension = 1080))
+
+        val withThumb = YouTubeVideoItem(
+            id = "1",
+            title = "A",
+            mediaUri = "https://example.com/a.mp4",
+            thumbnailUri = "https://example.com/a.jpg",
+        )
+        assertEquals("https://example.com/a.jpg", YouTubeThumbnailCache.cacheKey(withThumb))
+
+        val withoutThumb = YouTubeVideoItem(
+            id = "2",
+            title = "B",
+            mediaUri = "https://example.com/b.mp4",
+        )
+        assertEquals("frame:https://example.com/b.mp4", YouTubeThumbnailCache.cacheKey(withoutThumb))
+    }
 }

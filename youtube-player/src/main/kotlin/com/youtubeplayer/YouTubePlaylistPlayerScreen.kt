@@ -6,6 +6,7 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -48,13 +49,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +78,8 @@ import kotlinx.coroutines.launch
  * - **Portrait mode:** Shows the 16:9 [YouTubeVideoPlayer] pinned at the top and the scrollable current
  *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
  * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) so users can
- *   swipe **up** for the next video and **down** for the previous video with gapless Media3 queue playback.
+ *   swipe **up** for the next video and **down** for the previous video while seeing the real thumbnail
+ *   poster of the next/previous video seamlessly come alive into playback (no jarring instant spinner).
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -91,6 +98,7 @@ fun YouTubePlaylistPlayerScreen(
     fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     enableFullscreenHandling: Boolean = true,
     prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
+    thumbnailHeaders: Map<String, String> = emptyMap(),
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
@@ -133,12 +141,14 @@ fun YouTubePlaylistPlayerScreen(
             colors = colors,
             modifier = modifier,
             prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
+            thumbnailHeaders = thumbnailHeaders,
             onExitFullscreen = { playerState.exitFullscreen() },
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
             topBarActions = topBarActions,
             bottomBarActions = bottomBarActions,
             videoOverlay = videoOverlay,
+            thumbnailContent = thumbnailContent,
             fullscreenPreviewContent = fullscreenPreviewContent,
             videoSurfaceOverride = videoSurfaceOverride,
         )
@@ -148,6 +158,7 @@ fun YouTubePlaylistPlayerScreen(
             playlistTitle = playlistTitle,
             playerState = playerState,
             colors = colors,
+            thumbnailHeaders = thumbnailHeaders,
             modifier = modifier,
             onQualitySelected = onQualitySelected,
             onCaptionSelected = onCaptionSelected,
@@ -163,8 +174,9 @@ fun YouTubePlaylistPlayerScreen(
 /**
  * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by an externally supplied [ExoPlayer].
  *
- * Host apps can pre-populate `exoPlayer.setMediaSources(queue)` so Media3 automatically pre-buffers
- * upcoming videos in the background for zero-spinner vertical swiping.
+ * Displays the real thumbnail poster of each adjacent video (via [thumbnailContent],
+ * [YouTubeVideoItem.thumbnailUri], or automatic frame-0 extraction) and delays the loading spinner
+ * by [YouTubePlayerConfig.loadingSpinnerDelayMs] so short decode transitions feel seamless.
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -176,6 +188,7 @@ fun YouTubeShortsPager(
     playerState: YouTubePlayerState = rememberYouTubePlayerState(exoPlayer = exoPlayer, config = config),
     colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
+    thumbnailHeaders: Map<String, String> = emptyMap(),
     onPageChanged: ((Int) -> Unit)? = null,
     onExitFullscreen: (() -> Unit)? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
@@ -183,6 +196,7 @@ fun YouTubeShortsPager(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
@@ -192,6 +206,7 @@ fun YouTubeShortsPager(
         colors = colors,
         modifier = modifier,
         prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
+        thumbnailHeaders = thumbnailHeaders,
         onPageChanged = onPageChanged,
         onExitFullscreen = onExitFullscreen,
         onQualitySelected = onQualitySelected,
@@ -199,6 +214,7 @@ fun YouTubeShortsPager(
         topBarActions = topBarActions,
         bottomBarActions = bottomBarActions,
         videoOverlay = videoOverlay,
+        thumbnailContent = thumbnailContent,
         fullscreenPreviewContent = fullscreenPreviewContent,
         videoSurfaceOverride = videoSurfaceOverride,
     )
@@ -213,6 +229,7 @@ internal fun YouTubeShortsPager(
     colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
     initialPageOffsetFraction: Float = 0f,
     prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
+    thumbnailHeaders: Map<String, String> = emptyMap(),
     onPageChanged: ((Int) -> Unit)? = null,
     onExitFullscreen: (() -> Unit)? = null,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
@@ -220,11 +237,13 @@ internal fun YouTubeShortsPager(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val safeInitialPage = playerState.currentIndex.coerceIn(0, items.lastIndex)
     val pagerState = rememberPagerState(
@@ -251,8 +270,7 @@ internal fun YouTubeShortsPager(
         }
     }
 
-    // Commit immediately on finger-up using targetPage (starts seeking & decoding DURING the fling
-    // deceleration instead of waiting ~350-450ms for settledPage to finish animating).
+    // Commit immediately on finger-up using targetPage so seeking & decoding overlap with the fling.
     LaunchedEffect(pagerState, items.size, isDragged) {
         if (!isDragged) {
             snapshotFlow { pagerState.targetPage }
@@ -279,7 +297,7 @@ internal fun YouTubeShortsPager(
         }
     }
 
-    // Optional background prefetching when an external ExoPlayer caller passes a CacheDataSource.Factory.
+    // Background prefetch of adjacent video bytes when external ExoPlayer supplies a CacheDataSource.Factory.
     LaunchedEffect(
         prefetchCacheDataSourceFactory,
         items,
@@ -298,6 +316,27 @@ internal fun YouTubeShortsPager(
         )
     }
 
+    // Background prefetch of adjacent video thumbnails into RAM so the next video's poster is
+    // already visible before the user even starts swiping.
+    LaunchedEffect(
+        items,
+        playerState.currentIndex,
+        thumbnailHeaders,
+        playerState.config.extractVideoFrameThumbnails,
+        thumbnailContent == null && fullscreenPreviewContent == null,
+    ) {
+        if (thumbnailContent != null || fullscreenPreviewContent != null || videoSurfaceOverride != null) {
+            return@LaunchedEffect
+        }
+        YouTubeThumbnailCache.prefetchNeighborThumbnails(
+            context = context.applicationContext,
+            items = items,
+            currentIndex = playerState.currentIndex,
+            headers = thumbnailHeaders,
+            extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -309,8 +348,6 @@ internal fun YouTubeShortsPager(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items[page]
-            // Only mount the live PlayerView once ExoPlayer has actually transitioned to this page
-            // so neither mid-drag pages nor async external onPageChanged loads can show the old video.
             val isActivePlayerPage = page == playerState.currentIndex && !playerState.awaitingMediaTransition
 
             if (isActivePlayerPage) {
@@ -354,40 +391,44 @@ internal fun YouTubeShortsPager(
                         },
                     )
 
-                    // Mask stale decoder frames until Media3 fires onRenderedFirstFrame() for this page.
+                    // Seamless YouTube-style thumbnail poster covering the surface until frame 0
+                    // renders — with NO spinner for the first `loadingSpinnerDelayMs` (450ms) so
+                    // fast switches simply bring the thumbnail to life without feeling laggy.
                     AnimatedVisibility(
                         visible = videoSurfaceOverride == null && !playerState.isFirstFrameRendered,
                         enter = EnterTransition.None,
                         exit = fadeOut(tween(120)),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        if (fullscreenPreviewContent != null) {
-                            fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
-                        } else {
-                            DefaultFullscreenShortsPreviewPage(
-                                item = item,
-                                index = page,
-                                total = items.size,
-                                isNext = true,
-                                isLoading = true,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
+                        FullscreenShortsPosterCover(
+                            item = item,
+                            index = page,
+                            total = items.size,
+                            isNext = true,
+                            isLoading = true,
+                            spinnerDelayMs = playerState.config.loadingSpinnerDelayMs,
+                            thumbnailHeaders = thumbnailHeaders,
+                            extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                            thumbnailContent = thumbnailContent,
+                            fullscreenPreviewContent = fullscreenPreviewContent,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             } else {
-                if (fullscreenPreviewContent != null) {
-                    fullscreenPreviewContent(item, page, items.size, Modifier.fillMaxSize())
-                } else {
-                    DefaultFullscreenShortsPreviewPage(
-                        item = item,
-                        index = page,
-                        total = items.size,
-                        isNext = page > playerState.currentIndex,
-                        isLoading = page == playerState.currentIndex && playerState.awaitingMediaTransition,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+                FullscreenShortsPosterCover(
+                    item = item,
+                    index = page,
+                    total = items.size,
+                    isNext = page > playerState.currentIndex,
+                    isLoading = page == playerState.currentIndex && playerState.awaitingMediaTransition,
+                    spinnerDelayMs = playerState.config.loadingSpinnerDelayMs,
+                    thumbnailHeaders = thumbnailHeaders,
+                    extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                    thumbnailContent = thumbnailContent,
+                    fullscreenPreviewContent = fullscreenPreviewContent,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
@@ -410,11 +451,101 @@ internal fun YouTubeShortsPager(
 }
 
 @Composable
+private fun FullscreenShortsPosterCover(
+    item: YouTubeVideoItem,
+    index: Int,
+    total: Int,
+    isNext: Boolean,
+    isLoading: Boolean,
+    spinnerDelayMs: Long,
+    thumbnailHeaders: Map<String, String>,
+    extractVideoFrameFallback: Boolean,
+    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)?,
+    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    // Only show a subtle spinner if decoding genuinely stalls beyond spinnerDelayMs (default 450ms).
+    var showDelayedSpinner by remember(isLoading, item.id) { mutableStateOf(false) }
+    LaunchedEffect(isLoading, item.id, spinnerDelayMs) {
+        if (isLoading) {
+            showDelayedSpinner = false
+            if (spinnerDelayMs > 0L) delay(spinnerDelayMs)
+            showDelayedSpinner = true
+        } else {
+            showDelayedSpinner = false
+        }
+    }
+
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        when {
+            fullscreenPreviewContent != null -> {
+                fullscreenPreviewContent(item, index, total, Modifier.fillMaxSize())
+            }
+
+            thumbnailContent != null -> {
+                thumbnailContent(item, isLoading, Modifier.fillMaxSize())
+            }
+
+            else -> {
+                val loadedBitmap = rememberYouTubeThumbnail(
+                    item = item,
+                    headers = thumbnailHeaders,
+                    extractVideoFrameFallback = extractVideoFrameFallback,
+                )
+                if (loadedBitmap != null) {
+                    Image(
+                        bitmap = loadedBitmap,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    DefaultFullscreenShortsFallbackCard(
+                        item = item,
+                        index = index,
+                        total = total,
+                        isNext = isNext,
+                        isLoading = isLoading,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+
+        // Subtle delayed loading spinner only when playback actually takes longer than spinnerDelayMs.
+        AnimatedVisibility(
+            visible = showDelayedSpinner,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(100)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(26.dp),
+                    color = Color.White,
+                    strokeWidth = 2.6.dp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun YouTubePortraitPlaylistLayout(
     items: List<YouTubeVideoItem>,
     playlistTitle: String,
     playerState: YouTubePlayerState,
     colors: YouTubePlayerColors,
+    thumbnailHeaders: Map<String, String>,
     modifier: Modifier = Modifier,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
@@ -456,6 +587,27 @@ private fun YouTubePortraitPlaylistLayout(
             topBarActions = topBarActions,
             bottomBarActions = bottomBarActions,
             videoOverlay = videoOverlay,
+            posterContent = { posterModifier ->
+                if (thumbnailContent != null) {
+                    thumbnailContent(currentItem, true, posterModifier.background(Color.Black))
+                } else {
+                    val bmp = rememberYouTubeThumbnail(
+                        item = currentItem,
+                        headers = thumbnailHeaders,
+                        extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                    )
+                    Box(modifier = posterModifier.background(Color.Black)) {
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp,
+                                contentDescription = currentItem.title,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    }
+                }
+            },
             videoSurfaceOverride = videoSurfaceOverride?.let { override ->
                 { mod -> override(currentItem, mod) }
             },
@@ -553,6 +705,8 @@ private fun YouTubePortraitPlaylistLayout(
                     item = item,
                     isCurrent = isCurrent,
                     accentColor = colors.accentColor,
+                    thumbnailHeaders = thumbnailHeaders,
+                    extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
                     onClick = { playerState.playItemAt(index) },
                     thumbnailContent = thumbnailContent,
                 )
@@ -567,6 +721,8 @@ private fun PlaylistVideoRow(
     item: YouTubeVideoItem,
     isCurrent: Boolean,
     accentColor: Color,
+    thumbnailHeaders: Map<String, String>,
+    extractVideoFrameFallback: Boolean,
     onClick: () -> Unit,
     thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
 ) {
@@ -615,11 +771,25 @@ private fun PlaylistVideoRow(
             if (thumbnailContent != null) {
                 thumbnailContent(item, isCurrent, Modifier.fillMaxSize())
             } else {
-                DefaultPlaylistThumbnail(
-                    index = index,
-                    isCurrent = isCurrent,
-                    modifier = Modifier.fillMaxSize(),
+                val bmp = rememberYouTubeThumbnail(
+                    item = item,
+                    headers = thumbnailHeaders,
+                    extractVideoFrameFallback = extractVideoFrameFallback,
                 )
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    DefaultPlaylistThumbnail(
+                        index = index,
+                        isCurrent = isCurrent,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
 
             if (item.durationLabel.isNotEmpty()) {
@@ -692,13 +862,13 @@ private fun DefaultPlaylistThumbnail(
 }
 
 @Composable
-private fun DefaultFullscreenShortsPreviewPage(
+private fun DefaultFullscreenShortsFallbackCard(
     item: YouTubeVideoItem,
     index: Int,
     total: Int,
     isNext: Boolean,
+    isLoading: Boolean,
     modifier: Modifier = Modifier,
-    isLoading: Boolean = false,
 ) {
     val gradient = when (index % 4) {
         0 -> listOf(Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364))
@@ -740,32 +910,10 @@ private fun DefaultFullscreenShortsPreviewPage(
         }
 
         Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(bottom = 24.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (isLoading) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(28.dp),
-                        color = Color.White,
-                        strokeWidth = 2.8.dp,
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = item.title,
                 color = Color.White,

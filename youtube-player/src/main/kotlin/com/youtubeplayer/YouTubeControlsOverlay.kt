@@ -41,8 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /**
  * YouTube-style overlay controls layer featuring:
@@ -99,12 +102,29 @@ fun YouTubeControlsOverlay(
     val midScrim = colors.overlayBackground.copy(alpha = (colors.overlayBackground.alpha * 0.40f).coerceIn(0f, 1f))
     val bottomScrim = colors.overlayBackground
 
+    // Delay the center buffering spinner by `loadingSpinnerDelayMs` (default 450ms) so fast
+    // video switches and millisecond rebuffers never flash a jarring spinner over the poster/frame.
+    var showDelayedBufferingSpinner by remember { mutableStateOf(false) }
+    val shouldBufferSpinner = state.isBuffering && !state.areControlsVisible
+    LaunchedEffect(shouldBufferSpinner, state.config.loadingSpinnerDelayMs) {
+        if (shouldBufferSpinner) {
+            val delayMs = state.config.loadingSpinnerDelayMs
+            if (delayMs > 0L) delay(delayMs)
+            showDelayedBufferingSpinner = true
+        } else {
+            showDelayedBufferingSpinner = false
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        if (state.isBuffering && !state.areControlsVisible) {
+        AnimatedVisibility(
+            visible = showDelayedBufferingSpinner,
+            enter = fadeIn(animationSpec = tween(200)),
+            exit = fadeOut(animationSpec = tween(100)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
             CircularProgressIndicator(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(44.dp),
+                modifier = Modifier.size(44.dp),
                 color = Color.White,
                 strokeWidth = 3.dp,
             )

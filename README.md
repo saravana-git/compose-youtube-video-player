@@ -199,6 +199,7 @@ For the best swipe and startup experience (especially with external `ExoPlayer` 
 - **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` (e.g., singleton `OkHttpClient` + `OkHttpDataSource.Factory`) with `YouTubePlayerCache.createCachedDataSourceFactory(...)` and pass it to `prefetchCacheDataSourceFactory`.
 - **Pre-load the queue once:** Call `exoPlayer.setMediaItems(queue)` + `prepare()` once and use `exoPlayer.seekTo(page, 0L)` on swipe rather than calling `setMediaItem` + `prepare()` on every swipe.
 - **High-bitrate / LAN MP4s:** Increase `YouTubePlayerConfig.prefetchBytesPerVideo` to `4 MB`+ for 1080p/4K files and prefer `faststart` MP4s (`moov` atom at file start).
+- **Seamless video thumbnail posters:** Set `YouTubeVideoItem.thumbnailUri` (with optional `thumbnailHeaders`) or pass your Coil/Glide composable via `thumbnailContent` (with `ContentScale.Fit`) — or rely on automatic frame-0 extraction (`extractVideoFrameThumbnails = true`). A `450ms` `loadingSpinnerDelayMs` keeps fast transitions spinner-free so the thumbnail comes alive seamlessly.
 
 ## Library Structure
 
@@ -206,10 +207,11 @@ For the best swipe and startup experience (especially with external `ExoPlayer` 
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
 | `YouTubePlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
+| `YouTubeThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
 | `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
 | `YouTubePlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
 | `YouTubePlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |
-| `YouTubeVideoPlayer.kt` | Primary `ExoPlayer` API, `DataSource.Factory` convenience overload, and `YouTubeVideoSurface` |
+| `YouTubeVideoPlayer.kt` | Primary `ExoPlayer` API, `DataSource.Factory` convenience overload, poster shutter, and `YouTubeVideoSurface` |
 | `YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
 | `YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
 | `YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |

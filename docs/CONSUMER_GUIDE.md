@@ -117,7 +117,46 @@ Even on a fast gigabit LAN, three server/file traits can add 1–3 seconds of st
 
 ---
 
-## 4. Activity Manifest & Orientation Configuration
+## 4. Seamless Video Thumbnail Posters & Zero-Lag Transitions
+
+YouTube feels instantaneous on swipe because the incoming page already displays the **real video thumbnail** (matching the video's aspect ratio) and hides any spinner unless decoding actually stalls. The library now supports three ways to show real posters with automatic neighbor prefetching into RAM (`YouTubeThumbnailCache`, 24 MB LRU):
+
+1. **Supply `thumbnailUri` on `YouTubeVideoItem` (easiest):**
+   ```kotlin
+   YouTubeVideoItem(
+       id = video.id,
+       title = video.title,
+       mediaUri = video.streamUrl,
+       thumbnailUri = video.posterUrl, // HTTP/HTTPS, content://, or file://
+   )
+   ```
+   If your LAN server requires auth headers for thumbnails, pass `thumbnailHeaders = mapOf("Authorization" to "Bearer ...")` to `YouTubePlaylistPlayerScreen` or `YouTubeShortsPager`.
+
+2. **Supply your own image loader (`thumbnailContent` — recommended if you already use Coil / Glide):**
+   ```kotlin
+   YouTubePlaylistPlayerScreen(
+       playlist = playlistItems,
+       playerState = playerState,
+       prefetchCacheDataSourceFactory = cachedFactory,
+       thumbnailContent = { item, _, modifier ->
+           AsyncImage(
+               model = item.thumbnailUri,
+               contentDescription = item.title,
+               contentScale = ContentScale.Fit, // Matches ExoPlayer AspectRatioFrameLayout.RESIZE_MODE_FIT
+               modifier = modifier.background(Color.Black),
+           )
+       },
+   )
+   ```
+   Using `ContentScale.Fit` on a black background ensures the poster image aligns pixel-for-pixel with the decoded first video frame so the still frame seamlessly "comes alive" into motion.
+
+3. **Automatic frame-0 extraction fallback (zero consumer setup):**
+   - If neither `thumbnailContent` nor `thumbnailUri` is provided, the library automatically extracts frame 0 via `MediaMetadataRetriever` for neighboring items (`+1`, `+2`, `-1`) in the background (toggleable via `YouTubePlayerConfig(extractVideoFrameThumbnails = true)`).
+   - **Delayed loading spinner:** `YouTubePlayerConfig.loadingSpinnerDelayMs` defaults to `450L` ms, so fast switches never flash a loading indicator over the thumbnail. A subtle spinner appears only if buffering exceeds `450ms`.
+
+---
+
+## 5. Activity Manifest & Orientation Configuration
 
 Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` so rotating the phone or entering fullscreen never destroys the `Activity` and reloads the video:
 
@@ -135,7 +174,7 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 
 ---
 
-## 5. DRM, Slots & Theming Tips
+## 6. DRM, Slots & Theming Tips
 
 - **Widevine / DRM Protected Streams:** `YouTubePlayerConfig.useTextureView` defaults to `true` for flicker-free `VerticalPager` swipes and rounded-corner exit animations. For DRM streams requiring a secure hardware surface, set `YouTubePlayerConfig(useTextureView = false)`.
 - **Custom Action Slots:** Use `topBarActions` (Cast, favorite, share icons next to CC & Settings), `bottomBarActions` (resolution/HDR badges), and `videoOverlay` (watermarks, toasts) instead of wrapping the player in overlapping `Box` gestures that might steal taps or swipes.
@@ -143,12 +182,13 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 
 ---
 
-## 6. Quick Troubleshooting Table
+## 7. Quick Troubleshooting Table
 
 | Symptom | Likely Cause | Fix |
 | --- | --- | --- |
 | 2–3s delay after swiping when using external `ExoPlayer` | Default Media3 `LoadControl` (`2500ms`) + no disk prefetch | Wire `createFastStartLoadControl(250..500)` + `createCachedDataSourceFactory` + `prefetchCacheDataSourceFactory` |
 | Delay only on specific MP4 files on LAN | MP4 `moov` atom is at end of file, or high bitrate (>15 Mbps) | Bump `prefetchBytesPerVideo` to `4 MB`+; remux with `-movflags +faststart` if possible |
+| Swiping feels jarring / static placeholder flashes | Missing video poster or instant spinner | Populate `YouTubeVideoItem.thumbnailUri` or pass `thumbnailContent` (Coil/Glide) with `ContentScale.Fit`; tune `loadingSpinnerDelayMs` (default `450ms`) |
 | Video restarts from 0:00 when rotating phone | Missing `configChanges` in `AndroidManifest.xml` | Add `android:configChanges="orientation\|screenSize\|screenLayout\|smallestScreenSize"` |
 | Black video with audio on DRM stream | `TextureView` cannot render secure DRM surfaces | Set `YouTubePlayerConfig(useTextureView = false)` |
 | Player stops on background / PiP | `manageLifecycle = true` or internal player disposed | Own `ExoPlayer` in a `ViewModel` and use `rememberYouTubePlayerState(exoPlayer = exoPlayer)` (`manageLifecycle = false` by default) |

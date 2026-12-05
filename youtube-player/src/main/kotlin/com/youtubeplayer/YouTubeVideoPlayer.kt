@@ -131,6 +131,7 @@ fun YouTubeVideoPlayer(
     enableGestures: Boolean = true,
     enableSwipeFullscreen: Boolean = config.enableVerticalSwipe,
     showControlsOverlay: Boolean = true,
+    posterContent: (@Composable (Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val requestFullscreenChange: (Boolean) -> Unit = { targetFullscreen ->
@@ -309,11 +310,15 @@ fun YouTubeVideoPlayer(
                     exit = fadeOut(tween(100)),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black),
-                    )
+                    if (posterContent != null) {
+                        posterContent(Modifier.fillMaxSize())
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black),
+                        )
+                    }
                 }
             }
 
@@ -396,6 +401,7 @@ fun YouTubeVideoPlayer(
     enableGestures: Boolean = true,
     enableSwipeFullscreen: Boolean = state.config.enableVerticalSwipe,
     showControlsOverlay: Boolean = true,
+    posterContent: (@Composable (Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (Modifier) -> Unit)? = null,
 ) {
     YouTubeVideoPlayer(
@@ -425,6 +431,7 @@ fun YouTubeVideoPlayer(
         enableGestures = enableGestures,
         enableSwipeFullscreen = enableSwipeFullscreen,
         showControlsOverlay = showControlsOverlay,
+        posterContent = posterContent,
         videoSurfaceOverride = videoSurfaceOverride,
     )
 }

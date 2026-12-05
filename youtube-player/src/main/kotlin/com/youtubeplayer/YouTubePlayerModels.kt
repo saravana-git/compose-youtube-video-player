@@ -14,6 +14,7 @@ data class YouTubeVideoItem(
     val subtitle: String = "",
     val mediaUri: String,
     val durationLabel: String = "",
+    val thumbnailUri: String? = null,
     val subtitleUri: String? = null,
     val subtitleMimeType: String = MimeTypes.TEXT_VTT,
     val subtitleLanguage: String = "en",
@@ -100,6 +101,8 @@ data class YouTubePlayerConfig(
     val enablePreCaching: Boolean = true,
     val prefetchBytesPerVideo: Long = 2L * 1024L * 1024L,
     val bufferForPlaybackMs: Int = 500,
+    val loadingSpinnerDelayMs: Long = 450L,
+    val extractVideoFrameThumbnails: Boolean = true,
 )
 
 /**
