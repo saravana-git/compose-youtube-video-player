@@ -1,0 +1,57 @@
+name: Build & Attach Release AAR
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing GitHub Release tag to attach AAR binaries to (e.g. 1.0.0-alpha4)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  attach-aar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Determine release tag
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "value=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.tag.outputs.value }}
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and build release AAR & sources JAR
+        run: |
+          chmod +x gradlew
+          ./gradlew :youtube-player:testDebugUnitTest :youtube-player:assembleRelease :youtube-player:publishToMavenLocal -PVERSION="${{ steps.tag.outputs.value }}"
+
+      - name: Upload AAR and sources JAR to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.tag.outputs.value }}"
+          M2="$HOME/.m2/repository/com/github/saravana-git/compose-youtube-video-player/$TAG"
+          gh release upload "$TAG" \
+            "$M2/compose-youtube-video-player-$TAG.aar" \
+            "$M2/compose-youtube-video-player-$TAG-sources.jar" \
+            --clobber

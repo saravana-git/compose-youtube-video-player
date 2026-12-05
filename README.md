@@ -1,5 +1,7 @@
 # Compose YouTube Video Player (`com.youtubeplayer`)
 
+[![JitPack](https://jitpack.io/v/saravana-git/compose-youtube-video-player.svg)](https://jitpack.io/#saravana-git/compose-youtube-video-player)
+
 A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube media player — designed for **inversion of control** with external `ExoPlayer` injection, composable slot APIs, customizable theming, gesture configuration, and gapless YouTube Shorts / playlist queues.
 
 ## Screenshots
@@ -35,6 +37,9 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 ## Installation
 
 ### Via JitPack
+
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha4)
+- **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
 
