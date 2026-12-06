@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 
-class YouTubePlayerLogicTest {
+class VideoPlayerLogicTest {
 
     private fun fakeExoPlayer(initialVolume: Float = 1f): ExoPlayer {
         var volume = initialVolume
