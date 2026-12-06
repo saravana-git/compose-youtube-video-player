@@ -274,4 +274,28 @@ class VideoPlayerLogicTest {
             ),
         )
     }
+
+    @Test
+    fun videoPreviewController_pauseForScrollKeepsSurfaceMountedAndStopDetaches() {
+        val controller = com.youtubeplayer.components.VideoPreviewController(
+            exoPlayer = fakeExoPlayer(),
+            ownsPlayer = false,
+            mutePreview = true,
+            loopPreview = true,
+        )
+        controller.mountedItemId = "video_1"
+        controller.activeItemId = "video_1"
+        controller.isFirstFrameRendered = true
+
+        // Starting a scroll immediately hides active preview without detaching mounted surface.
+        controller.pauseForScroll()
+        assertEquals("video_1", controller.mountedItemId)
+        assertEquals(null, controller.activeItemId)
+        assertFalse(controller.isFirstFrameRendered)
+
+        // Full stop (navigation / background) detaches surface cleanly.
+        controller.stopPreview()
+        assertEquals(null, controller.mountedItemId)
+        assertEquals(null, controller.activeItemId)
+    }
 }

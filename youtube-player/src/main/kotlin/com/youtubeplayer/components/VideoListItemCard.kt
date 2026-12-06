@@ -23,13 +23,15 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +48,8 @@ import com.youtubeplayer.rememberVideoListThumbnail
  * - Static thumbnail layer ([thumbnailContent] slot or built-in cached [VideoListItem.thumbnailUri] /
  *   frame-0 loader) that renders instantaneously during fast scrolling.
  * - Optional smooth muted video preview layer ([VideoPreviewController]) that crossfades over the
- *   static thumbnail once frame 0 renders, eliminating black frames or scroll jank.
+ *   static thumbnail on the GPU draw layer (`graphicsLayer`) once frame 0 renders — zero
+ *   recomposition during fade and zero main-thread surface detach jank when scrolling begins.
  * - Four corner overlay slots on the thumbnail frame: [topStartOverlay], [topEndOverlay],
  *   [bottomStartOverlay], and [bottomEndOverlay] (defaulting to the classic duration pill if null).
  * - Customizable [bottomContent] slot directly below the thumbnail frame.
@@ -72,14 +75,30 @@ fun VideoListItemCard(
     bottomEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
     bottomContent: (@Composable (item: VideoListItem) -> Unit)? = null,
 ) {
-    val isPreviewPlaying = isPreviewActive &&
-        previewController != null &&
-        previewController.activeItemId == item.id &&
-        previewController.isFirstFrameRendered
+    val hasPreviewUri = !item.previewUri.isNullOrBlank()
 
-    val previewAlpha by animateFloatAsState(
+    // Derive card-local boolean states so non-participating cards never recompose when
+    // another card becomes active or renders its first frame.
+    val isSurfaceMounted by remember(previewController, item.id, hasPreviewUri, isPreviewActive) {
+        derivedStateOf {
+            hasPreviewUri && previewController != null &&
+                (isPreviewActive || previewController.mountedItemId == item.id)
+        }
+    }
+
+    val isPreviewPlaying by remember(previewController, item.id, hasPreviewUri, isPreviewActive) {
+        derivedStateOf {
+            hasPreviewUri && previewController != null &&
+                previewController.activeItemId == item.id &&
+                previewController.isFirstFrameRendered
+        }
+    }
+
+    // Keep as State<Float> and read strictly inside graphicsLayer {} (draw phase) so fading the
+    // poster out/in never triggers recomposition or relayout during scroll.
+    val previewAlphaState = animateFloatAsState(
         targetValue = if (isPreviewPlaying) 1f else 0f,
-        animationSpec = tween(durationMillis = if (isPreviewPlaying) 180 else 90),
+        animationSpec = tween(durationMillis = if (isPreviewPlaying) 180 else 60),
         label = "videoPreviewAlpha",
     )
 
@@ -104,10 +123,10 @@ fun VideoListItemCard(
                 .clip(frameShape)
                 .background(Color.Black),
         ) {
-            // 1. Live preview surface mounted ONLY while this card is the active preview target.
-            //    Kept underneath the static thumbnail poster until frame 0 renders so there is
-            //    never a black flash or stale-frame bleed from the previous card.
-            if (isPreviewActive && previewController != null) {
+            // 1. Live preview surface mounted ONLY while this card hosts the pooled preview player.
+            //    Kept underneath the static thumbnail poster until frame 0 renders and kept mounted
+            //    behind the restored poster on scroll-start to avoid blocking touch-scroll.
+            if (isSurfaceMounted && previewController != null) {
                 VideoSurface(
                     exoPlayer = previewController.exoPlayer,
                     modifier = Modifier.fillMaxSize(),
@@ -116,11 +135,11 @@ fun VideoListItemCard(
                 )
             }
 
-            // 2. Static thumbnail poster layer (fades out cleanly once preview frame 0 renders).
+            // 2. Static thumbnail poster layer (fades strictly on the draw layer via graphicsLayer).
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .alpha(1f - previewAlpha),
+                    .graphicsLayer { alpha = 1f - previewAlphaState.value },
             ) {
                 if (thumbnailContent != null) {
                     thumbnailContent(item, Modifier.fillMaxSize())

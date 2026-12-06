@@ -20,8 +20,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.ui.AspectRatioFrameLayout
 import com.youtubeplayer.VideoListConfig
 import com.youtubeplayer.VideoPlayerCache
 import kotlin.math.abs
@@ -108,9 +108,15 @@ internal fun shouldTriggerLoadMore(
  * Single-instance, lightweight preview player controller shared across all items in
  * [com.youtubeplayer.screen.VideoListScreen].
  *
- * Keeping a single muted [ExoPlayer] instance and only attaching its `TextureView` surface to
- * the currently focused card keeps scrolling through hundreds or thousands of videos at a
- * steady 60/120fps with minimal memory and decoder churn.
+ * Smooth-scrolling design:
+ * - **Zero main-thread surface detach jank on scroll-start:** [pauseForScroll] hides the preview
+ *   visually (revealing the card's static thumbnail on the GPU draw layer) and pauses [exoPlayer]
+ *   asynchronously WITHOUT removing the `AndroidView` / calling `playerView.player = null` on
+ *   touch-down. [mountedItemId] only transfers after scrolling has settled on a different card.
+ * - **Audio & subtitle tracks disabled when muted:** Avoids allocating audio decoders and
+ *   `AudioTrack`s during muted previews.
+ * - **Instant same-card resume:** If a minor scroll ends on the same card, playback resumes
+ *   immediately without re-inflating a `TextureView` or re-buffering.
  */
 @OptIn(UnstableApi::class)
 @Stable
@@ -120,7 +126,15 @@ class VideoPreviewController internal constructor(
     private val mutePreview: Boolean,
     private val loopPreview: Boolean,
 ) {
-    /** ID of the item currently targeted for preview playback, or null when idle/scrolling. */
+    /**
+     * ID of the card currently hosting the `TextureView` surface. Kept mounted across the start of
+     * a scroll gesture (hidden behind the static thumbnail) so scrolling never triggers a blocking
+     * main-thread `clearVideoSurface()` barrier on touch-down.
+     */
+    var mountedItemId: String? by mutableStateOf(null)
+        internal set
+
+    /** ID of the item actively playing a preview, or null while scrolling/idle. */
     var activeItemId: String? by mutableStateOf(null)
         internal set
 
@@ -157,6 +171,7 @@ class VideoPreviewController internal constructor(
         exoPlayer.repeatMode = if (loopPreview) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
         if (loadedItemId == itemId && loadedPreviewUri == previewUri) {
+            mountedItemId = itemId
             activeItemId = itemId
             exoPlayer.playWhenReady = true
             if (exoPlayer.playbackState == Player.STATE_IDLE || exoPlayer.playbackState == Player.STATE_ENDED) {
@@ -169,6 +184,7 @@ class VideoPreviewController internal constructor(
             return
         }
 
+        mountedItemId = itemId
         activeItemId = itemId
         loadedItemId = itemId
         loadedPreviewUri = previewUri
@@ -184,8 +200,9 @@ class VideoPreviewController internal constructor(
     }
 
     /**
-     * Immediately pauses playback and detaches active preview UI (e.g. when a scroll begins)
-     * without blocking the main thread.
+     * Immediately pauses preview playback and restores the static thumbnail on the draw layer
+     * WITHOUT tearing down the `TextureView` synchronously on touch-down (preventing the
+     * 50–150ms Media3 `clearVideoSurface()` main-thread stall at the start of a fling).
      */
     fun pauseForScroll() {
         if (activeItemId != null || exoPlayer.playWhenReady) {
@@ -196,9 +213,10 @@ class VideoPreviewController internal constructor(
     }
 
     /**
-     * Stops preview playback completely and clears loaded state.
+     * Stops preview playback completely, detaches the surface, and clears loaded state.
      */
     fun stopPreview() {
+        mountedItemId = null
         activeItemId = null
         loadedItemId = null
         loadedPreviewUri = null
@@ -247,8 +265,16 @@ private fun buildPreviewExoPlayer(
 
     return builder.build().apply {
         videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+        setSeekParameters(SeekParameters.CLOSEST_SYNC)
         volume = if (config.mutePreview) 0f else 1f
         repeatMode = if (config.loopPreview) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        if (config.mutePreview) {
+            // Skip audio & subtitle decoders completely for muted previews to reduce CPU/RAM.
+            trackSelectionParameters = trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                .build()
+        }
     }
 }
 
@@ -291,7 +317,7 @@ fun rememberVideoPreviewController(
         controller.exoPlayer.addListener(controller.playerListener)
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                controller.pauseForScroll()
+                controller.stopPreview()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -299,7 +325,7 @@ fun rememberVideoPreviewController(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             controller.exoPlayer.removeListener(controller.playerListener)
-            controller.pauseForScroll()
+            controller.stopPreview()
             if (controller.ownsPlayer) {
                 controller.exoPlayer.release()
             }

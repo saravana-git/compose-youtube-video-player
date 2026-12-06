@@ -18,7 +18,10 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,6 +41,11 @@ object VideoThumbnailCache {
 
     private const val MAX_CACHE_KB = 24 * 1024 // 24 MB bounded RAM cache
     private const val MAX_DIMENSION_PX = 1080
+
+    // Bound concurrent IO/decoder work so fast flings through large video lists never
+    // saturate hardware MediaCodec instances or trigger heavy bitmap GC stalls.
+    private val imageDecodeSemaphore = Semaphore(permits = 4)
+    private val frameExtractSemaphore = Semaphore(permits = 2)
 
     private val memoryCache = object : LruCache<String, ImageBitmap>(MAX_CACHE_KB) {
         override fun sizeOf(key: String, value: ImageBitmap): Int {
@@ -130,9 +138,19 @@ object VideoThumbnailCache {
         return withContext(Dispatchers.IO) {
             currentCoroutineContext().ensureActive()
             val bitmap: Bitmap? = when {
-                !thumbnailUri.isNullOrBlank() -> decodeImageUri(context, thumbnailUri, headers)
+                !thumbnailUri.isNullOrBlank() -> imageDecodeSemaphore.withPermit {
+                    currentCoroutineContext().ensureActive()
+                    memoryCache.get(key)?.let { return@withContext it }
+                    decodeImageUri(context, thumbnailUri, headers)
+                }
+
                 extractVideoFrameFallback && !fallbackMediaUri.isNullOrBlank() ->
-                    extractFirstVideoFrame(context, fallbackMediaUri, headers)
+                    frameExtractSemaphore.withPermit {
+                        currentCoroutineContext().ensureActive()
+                        memoryCache.get(key)?.let { return@withContext it }
+                        extractFirstVideoFrame(context, fallbackMediaUri, headers)
+                    }
+
                 else -> null
             }
             bitmap?.asImageBitmap()?.also { imageBitmap ->
@@ -342,6 +360,12 @@ internal fun rememberVideoListThumbnail(
 
     LaunchedEffect(key, headers, extractVideoFrameFallback) {
         if (key.isNotEmpty() && bitmap == null) {
+            // Defer expensive MediaMetadataRetriever extraction when no static thumbnailUri is
+            // supplied: if the user is flinging fast past this row, the effect cancels before
+            // opening any network connection or native video decoder.
+            if (item.thumbnailUri.isNullOrBlank() && extractVideoFrameFallback) {
+                delay(150L)
+            }
             bitmap = VideoThumbnailCache.loadThumbnail(
                 context = context.applicationContext,
                 item = item,

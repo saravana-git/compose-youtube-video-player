@@ -218,15 +218,21 @@ fun VideoListScreen(
             }
     }
 
-    // 3. Infinite scroll pagination trigger.
+    // 3. Infinite scroll pagination trigger (zero-allocation backward scan over visible items).
     LaunchedEffect(gridState, items.size, hasMore, isLoadingMore, config.paginationThreshold, onLoadMore) {
         val loadMore = onLoadMore ?: return@LaunchedEffect
         if (!hasMore || isLoadingMore || items.isEmpty()) return@LaunchedEffect
 
         snapshotFlow {
-            val lastVisibleVideoIdx = gridState.layoutInfo.visibleItemsInfo
-                .mapNotNull { info -> indexById[info.key] }
-                .maxOrNull() ?: -1
+            val visible = gridState.layoutInfo.visibleItemsInfo
+            var lastVisibleVideoIdx = -1
+            for (i in visible.lastIndex downTo 0) {
+                val idx = indexById[visible[i].key]
+                if (idx != null) {
+                    lastVisibleVideoIdx = idx
+                    break
+                }
+            }
             shouldTriggerLoadMore(
                 lastVisibleVideoIndex = lastVisibleVideoIdx,
                 totalVideoCount = items.size,
@@ -338,14 +344,13 @@ fun VideoListScreen(
                                 key = { item -> item.id },
                                 contentType = { CONTENT_TYPE_VIDEO },
                             ) { item ->
-                                val isActivePreview = previewController.activeItemId == item.id &&
-                                    !item.previewUri.isNullOrBlank()
-
+                                // Do NOT read previewController.activeItemId here; VideoListItemCard
+                                // scopes it with derivedStateOf so non-active cards skip recomposition.
                                 VideoListItemCard(
                                     item = item,
                                     onClick = {
                                         manualPreviewItemId = null
-                                        previewController.pauseForScroll()
+                                        previewController.stopPreview()
                                         onItemClick(item)
                                     },
                                     onLongClick = if (config.enableLongPressPreview || onItemLongClick != null) {
@@ -360,7 +365,6 @@ fun VideoListScreen(
                                         null
                                     },
                                     previewController = previewController,
-                                    isPreviewActive = isActivePreview,
                                     thumbnailCornerRadius = resolvedCornerRadius,
                                     thumbnailHeaders = thumbnailHeaders,
                                     extractPreviewFrameFallback = config.extractPreviewFrameFallback,
