@@ -1,6 +1,9 @@
 package com.youtubeplayer.screen
 
-import androidx.compose.foundation.background
+import androidx.annotation.OptIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -19,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
@@ -37,25 +42,40 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import com.youtubeplayer.VideoListConfig
 import com.youtubeplayer.VideoListItem
 import com.youtubeplayer.components.PreviewCandidate
 import com.youtubeplayer.components.VideoListItemCard
 import com.youtubeplayer.components.VideoPreviewController
+import com.youtubeplayer.components.VideoSurface
+import com.youtubeplayer.components.VideoThumbnailCornerOverlays
 import com.youtubeplayer.components.rememberVideoPreviewController
 import com.youtubeplayer.components.selectFocusedPreviewItemId
 import com.youtubeplayer.components.shouldTriggerLoadMore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.roundToInt
 
 private const val KEY_HEADER_SLOT = "__video_list_header_slot__"
 private const val KEY_LOADING_MORE_FOOTER = "__video_list_loading_more_footer__"
@@ -64,25 +84,27 @@ private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_FOOTER = "footer"
 
 /**
- * YouTube Home-style video list / grid screen with:
+ * YouTube Home-style video list / grid screen engineered for silky 60/120fps scrolling even across
+ * large catalogs where every item has a video preview:
+ *
+ * - **Zero `AndroidView`s inside `LazyVerticalGrid`:** Every row in the list is 100% pure Compose,
+ *   while **one single persistent `TextureView` ([VideoSurface])** is hoisted in the screen overlay
+ *   (created lazily on the first settled preview and never torn down mid-fling), completely
+ *   eliminating Media3 `clearVideoSurface()` main-thread stalls and XML/SurfaceTexture churn.
  * - **Pinned Toolbar:** [titleSlot], optional [navigationIcon], [fixedMenuSlot] action buttons, and
  *   [overflowMenuSlot] (renders a 3-dot overflow button opening a Material 3 [DropdownMenu]).
- * - **Header Slot:** [headerSlot] directly below the toolbar (e.g. search bar or filter chips).
- *   Scrolls away with the list by default, or stays pinned beneath the toolbar when
- *   [VideoListConfig.pinHeader] is `true`.
- * - **Smooth Single-Preview Engine:** Displays static thumbnails immediately during fast scrolling,
- *   auto-plays a single muted looping preview ([VideoListItem.previewUri]) after
- *   [VideoListConfig.previewStartDelayMs] once scroll settles, and supports instant preview on
- *   long-press ([VideoListConfig.enableLongPressPreview]) using one shared [ExoPlayer].
- * - **Large-List Ready:** Configurable [VideoListConfig.columns] (`1` = YouTube Home feed, `2+` = grid),
- *   infinite pagination ([onLoadMore], [isLoadingMore], [hasMore]), and pull-to-refresh
- *   ([isRefreshing], [onRefresh]).
- * - **Rich Card & Screen Slots:** Four thumbnail corner overlays ([thumbnailTopStartOverlay],
- *   [thumbnailTopEndOverlay], [thumbnailBottomStartOverlay], [thumbnailBottomEndOverlay]),
- *   [itemBottomSlot] below each thumbnail, optional custom [thumbnailContent] (e.g. Coil/Glide),
- *   and floating [bottomOverlaySlot] over the bottom of the list (e.g. video count badge).
+ * - **Header Slot:** [headerSlot] directly below the toolbar (scrolls with the list by default, or
+ *   stays pinned when [VideoListConfig.pinHeader] is `true`).
+ * - **Auto-Play & Long-Press Preview:** Plays a single muted looping preview after
+ *   [VideoListConfig.previewStartDelayMs] once scroll settles, snaps back to the static thumbnail
+ *   in 0ms on scroll-start, and supports instant preview on long-press.
+ * - **Large-List Ready:** Configurable [VideoListConfig.columns], infinite pagination ([onLoadMore],
+ *   [isLoadingMore], [hasMore]), and pull-to-refresh ([isRefreshing], [onRefresh]).
+ * - **Rich Slots:** Four thumbnail corner overlays, [itemBottomSlot], optional custom
+ *   [thumbnailContent] (e.g. Coil/Glide), and floating [bottomOverlaySlot].
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideoListScreen(
     items: List<VideoListItem>,
@@ -138,10 +160,17 @@ fun VideoListScreen(
 
     val itemsById = remember(items) { items.associateBy { it.id } }
     val indexById = remember(items) { items.withIndex().associate { (index, item) -> item.id to index } }
+    val latestItemsById by rememberUpdatedState(itemsById)
 
     // Tracks a card explicitly triggered via long-press so it overrides auto-focus until scroll.
     var manualPreviewItemId by remember { mutableStateOf<String?>(null) }
     var isOverflowMenuExpanded by remember { mutableStateOf(false) }
+
+    // Container root origin + active card's thumbnail bounds (relative to the list viewport Box)
+    // used to position the single hoisted persistent VideoSurface without ever embedding AndroidViews
+    // inside LazyVerticalGrid rows.
+    var containerRootOffset by remember { mutableStateOf(Offset.Zero) }
+    var activeThumbnailBounds by remember { mutableStateOf<IntRect?>(null) }
 
     // Clear manual preview if the item is removed/filtered out (e.g. via search header).
     LaunchedEffect(itemsById, manualPreviewItemId) {
@@ -165,26 +194,27 @@ fun VideoListScreen(
     }
 
     // 2. Auto-play the single most-visible previewable item after scroll settles + configurable delay.
+    //    Uses latestItemsById so appending pagination pages never restarts or interrupts playback.
     LaunchedEffect(
         gridState,
-        items,
         config.autoPlayPreview,
         config.previewStartDelayMs,
         manualPreviewItemId,
     ) {
         if (manualPreviewItemId != null) return@LaunchedEffect
-        if (!config.autoPlayPreview || items.isEmpty()) {
+        if (!config.autoPlayPreview) {
             previewController.pauseForScroll()
             return@LaunchedEffect
         }
 
         snapshotFlow {
-            if (gridState.isScrollInProgress) {
+            val map = latestItemsById
+            if (gridState.isScrollInProgress || map.isEmpty()) {
                 null
             } else {
                 val layoutInfo = gridState.layoutInfo
                 val candidates = layoutInfo.visibleItemsInfo.mapNotNull { info ->
-                    val item = itemsById[info.key] ?: return@mapNotNull null
+                    val item = map[info.key] ?: return@mapNotNull null
                     PreviewCandidate(
                         itemId = item.id,
                         hasPreview = !item.previewUri.isNullOrBlank(),
@@ -205,7 +235,7 @@ fun VideoListScreen(
                 if (candidateId == null) {
                     previewController.pauseForScroll()
                 } else {
-                    val previewUri = itemsById[candidateId]?.previewUri
+                    val previewUri = latestItemsById[candidateId]?.previewUri
                     if (!previewUri.isNullOrBlank()) {
                         if (config.previewStartDelayMs > 0L) {
                             delay(config.previewStartDelayMs)
@@ -295,7 +325,13 @@ fun VideoListScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .clipToBounds()
+                    .onGloballyPositioned { coords ->
+                        if (coords.isAttached) {
+                            containerRootOffset = coords.positionInRoot()
+                        }
+                    },
             ) {
                 val listContent: @Composable () -> Unit = {
                     if (items.isEmpty() && !isRefreshing) {
@@ -344,8 +380,9 @@ fun VideoListScreen(
                                 key = { item -> item.id },
                                 contentType = { CONTENT_TYPE_VIDEO },
                             ) { item ->
-                                // Do NOT read previewController.activeItemId here; VideoListItemCard
-                                // scopes it with derivedStateOf so non-active cards skip recomposition.
+                                // Zero AndroidViews inside LazyVerticalGrid: embedPreviewSurface = false.
+                                // Only the single active card reports its thumbnail bounds for the
+                                // hoisted persistent VideoSurface overlay.
                                 VideoListItemCard(
                                     item = item,
                                     onClick = {
@@ -365,6 +402,21 @@ fun VideoListScreen(
                                         null
                                     },
                                     previewController = previewController,
+                                    embedPreviewSurface = false,
+                                    onActiveThumbnailBoundsChanged = { coords ->
+                                        val pos = coords.positionInRoot()
+                                        val left = (pos.x - containerRootOffset.x).roundToInt()
+                                        val top = (pos.y - containerRootOffset.y).roundToInt()
+                                        val rect = IntRect(
+                                            left = left,
+                                            top = top,
+                                            right = left + coords.size.width,
+                                            bottom = top + coords.size.height,
+                                        )
+                                        if (rect.width > 0 && rect.height > 0) {
+                                            activeThumbnailBounds = rect
+                                        }
+                                    },
                                     thumbnailCornerRadius = resolvedCornerRadius,
                                     thumbnailHeaders = thumbnailHeaders,
                                     extractPreviewFrameFallback = config.extractPreviewFrameFallback,
@@ -412,6 +464,21 @@ fun VideoListScreen(
                     listContent()
                 }
 
+                // Single persistent hoisted preview overlay in its own isolated recomposition scope:
+                // created ONCE on first settled preview and NEVER detached or re-inflated during
+                // scrolling. Touches pass straight through to the LazyVerticalGrid underneath.
+                HoistedVideoPreviewOverlay(
+                    previewController = previewController,
+                    gridState = gridState,
+                    itemsById = itemsById,
+                    boundsProvider = { activeThumbnailBounds },
+                    cornerRadius = resolvedCornerRadius,
+                    thumbnailTopStartOverlay = thumbnailTopStartOverlay,
+                    thumbnailTopEndOverlay = thumbnailTopEndOverlay,
+                    thumbnailBottomStartOverlay = thumbnailBottomStartOverlay,
+                    thumbnailBottomEndOverlay = thumbnailBottomEndOverlay,
+                )
+
                 // Floating bottom overlay slot (e.g. video count pill, bulk selection bar, FAB).
                 if (bottomOverlaySlot != null) {
                     Box(
@@ -426,6 +493,73 @@ fun VideoListScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun HoistedVideoPreviewOverlay(
+    previewController: VideoPreviewController,
+    gridState: LazyGridState,
+    itemsById: Map<String, VideoListItem>,
+    boundsProvider: () -> IntRect?,
+    cornerRadius: Dp,
+    thumbnailTopStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    thumbnailTopEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    thumbnailBottomStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    thumbnailBottomEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+) {
+    val bounds = boundsProvider()
+    if (!previewController.hasEverPlayed || bounds == null || bounds.width <= 0 || bounds.height <= 0) {
+        return
+    }
+
+    val activeItem = previewController.activeItemId?.let { itemsById[it] }
+    val showOverlay = activeItem != null &&
+        previewController.isFirstFrameRendered &&
+        !gridState.isScrollInProgress
+
+    // Smooth 180ms fade-in when stationary; instant 0ms snap to invisible on scroll-start so
+    // the overlay never lags behind the scrolling card underneath.
+    val overlayAlphaState = animateFloatAsState(
+        targetValue = if (showOverlay) 1f else 0f,
+        animationSpec = if (showOverlay) tween(durationMillis = 180) else snap(),
+        label = "hoistedPreviewOverlayAlpha",
+    )
+
+    val density = LocalDensity.current
+    val widthDp = with(density) { bounds.width.toDp() }
+    val heightDp = with(density) { bounds.height.toDp() }
+    val overlayShape = if (cornerRadius > 0.dp) {
+        RoundedCornerShape(cornerRadius)
+    } else {
+        RoundedCornerShape(0.dp)
+    }
+
+    Box(
+        modifier = Modifier
+            .offset { IntOffset(bounds.left, bounds.top) }
+            .size(width = widthDp, height = heightDp)
+            .graphicsLayer { alpha = overlayAlphaState.value }
+            .clip(overlayShape),
+    ) {
+        VideoSurface(
+            exoPlayer = previewController.exoPlayer,
+            modifier = Modifier.fillMaxSize(),
+            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            useTextureView = true,
+        )
+
+        if (activeItem != null && showOverlay) {
+            VideoThumbnailCornerOverlays(
+                item = activeItem,
+                isPreviewPlaying = true,
+                topStartOverlay = thumbnailTopStartOverlay,
+                topEndOverlay = thumbnailTopEndOverlay,
+                bottomStartOverlay = thumbnailBottomStartOverlay,
+                bottomEndOverlay = thumbnailBottomEndOverlay,
+            )
         }
     }
 }

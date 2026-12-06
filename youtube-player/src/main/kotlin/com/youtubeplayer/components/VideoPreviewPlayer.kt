@@ -134,6 +134,10 @@ class VideoPreviewController internal constructor(
     var mountedItemId: String? by mutableStateOf(null)
         internal set
 
+    /** True once at least one preview has been requested, allowing lazy single-surface mounting. */
+    var hasEverPlayed: Boolean by mutableStateOf(false)
+        internal set
+
     /** ID of the item actively playing a preview, or null while scrolling/idle. */
     var activeItemId: String? by mutableStateOf(null)
         internal set
@@ -167,6 +171,7 @@ class VideoPreviewController internal constructor(
             stopPreview()
             return
         }
+        hasEverPlayed = true
         exoPlayer.volume = if (mutePreview) 0f else 1f
         exoPlayer.repeatMode = if (loopPreview) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 

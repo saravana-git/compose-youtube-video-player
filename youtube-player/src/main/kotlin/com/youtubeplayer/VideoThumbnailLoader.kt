@@ -40,7 +40,8 @@ import java.net.URL
 object VideoThumbnailCache {
 
     private const val MAX_CACHE_KB = 24 * 1024 // 24 MB bounded RAM cache
-    private const val MAX_DIMENSION_PX = 1080
+    private const val MAX_DIMENSION_FULLSCREEN_PX = 1080
+    private const val MAX_DIMENSION_LIST_PX = 640
 
     // Bound concurrent IO/decoder work so fast flings through large video lists never
     // saturate hardware MediaCodec instances or trigger heavy bitmap GC stalls.
@@ -102,10 +103,11 @@ object VideoThumbnailCache {
         fallbackMediaUri = item.mediaUri,
         headers = headers,
         extractVideoFrameFallback = extractVideoFrameFallback,
+        maxDimensionPx = MAX_DIMENSION_FULLSCREEN_PX,
     )
 
     /**
-     * Loads and caches a thumbnail for a [VideoListItem] on [Dispatchers.IO].
+     * Loads and caches a list-sized (`640px` max) thumbnail for a [VideoListItem] on [Dispatchers.IO].
      */
     suspend fun loadThumbnail(
         context: Context,
@@ -118,6 +120,7 @@ object VideoThumbnailCache {
         fallbackMediaUri = item.previewUri,
         headers = headers,
         extractVideoFrameFallback = extractVideoFrameFallback,
+        maxDimensionPx = MAX_DIMENSION_LIST_PX,
     )
 
     /**
@@ -130,6 +133,7 @@ object VideoThumbnailCache {
         fallbackMediaUri: String? = null,
         headers: Map<String, String> = emptyMap(),
         extractVideoFrameFallback: Boolean = true,
+        maxDimensionPx: Int = MAX_DIMENSION_FULLSCREEN_PX,
     ): ImageBitmap? {
         val key = cacheKey(thumbnailUri = thumbnailUri, fallbackMediaUri = fallbackMediaUri)
         if (key.isEmpty()) return null
@@ -141,14 +145,14 @@ object VideoThumbnailCache {
                 !thumbnailUri.isNullOrBlank() -> imageDecodeSemaphore.withPermit {
                     currentCoroutineContext().ensureActive()
                     memoryCache.get(key)?.let { return@withContext it }
-                    decodeImageUri(context, thumbnailUri, headers)
+                    decodeImageUri(context, thumbnailUri, headers, maxDimensionPx)
                 }
 
                 extractVideoFrameFallback && !fallbackMediaUri.isNullOrBlank() ->
                     frameExtractSemaphore.withPermit {
                         currentCoroutineContext().ensureActive()
                         memoryCache.get(key)?.let { return@withContext it }
-                        extractFirstVideoFrame(context, fallbackMediaUri, headers)
+                        extractFirstVideoFrame(context, fallbackMediaUri, headers, maxDimensionPx)
                     }
 
                 else -> null
@@ -200,6 +204,7 @@ object VideoThumbnailCache {
         context: Context,
         uriString: String,
         headers: Map<String, String>,
+        maxDimensionPx: Int,
     ): Bitmap? {
         return try {
             val lower = uriString.trim().lowercase()
@@ -233,7 +238,7 @@ object VideoThumbnailCache {
                 else -> null
             } ?: return null
 
-            decodeSampledBitmap(bytes, MAX_DIMENSION_PX)
+            decodeSampledBitmap(bytes, maxDimensionPx)
         } catch (_: Exception) {
             null
         }
@@ -243,6 +248,7 @@ object VideoThumbnailCache {
         context: Context,
         mediaUri: String,
         headers: Map<String, String>,
+        maxDimensionPx: Int,
     ): Bitmap? {
         if (mediaUri.isBlank()) return null
         val retriever = MediaMetadataRetriever()
@@ -265,9 +271,18 @@ object VideoThumbnailCache {
 
                 else -> return null
             }
-            val raw = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-                ?: return null
-            scaleDownIfNeeded(raw, MAX_DIMENSION_PX)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O_MR1) {
+                retriever.getScaledFrameAtTime(
+                    0L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    maxDimensionPx,
+                    maxDimensionPx,
+                )
+            } else {
+                val raw = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    ?: return null
+                scaleDownIfNeeded(raw, maxDimensionPx)
+            }
         } catch (_: Exception) {
             null
         } finally {

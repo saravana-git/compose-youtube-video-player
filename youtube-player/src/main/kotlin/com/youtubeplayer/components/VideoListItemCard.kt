@@ -1,6 +1,7 @@
 package com.youtubeplayer.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -33,6 +34,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,9 +50,10 @@ import com.youtubeplayer.rememberVideoListThumbnail
  * YouTube Home-style video card component with:
  * - Static thumbnail layer ([thumbnailContent] slot or built-in cached [VideoListItem.thumbnailUri] /
  *   frame-0 loader) that renders instantaneously during fast scrolling.
- * - Optional smooth muted video preview layer ([VideoPreviewController]) that crossfades over the
- *   static thumbnail on the GPU draw layer (`graphicsLayer`) once frame 0 renders — zero
- *   recomposition during fade and zero main-thread surface detach jank when scrolling begins.
+ * - Optional inline video preview layer when [embedPreviewSurface] is `true` (standalone use),
+ *   or zero-`AndroidView` hosted preview mode when [embedPreviewSurface] is `false` (used by
+ *   [com.youtubeplayer.screen.VideoListScreen]'s single persistent overlay so scrolling never
+ *   creates or destroys an `AndroidView` / `TextureView`).
  * - Four corner overlay slots on the thumbnail frame: [topStartOverlay], [topEndOverlay],
  *   [bottomStartOverlay], and [bottomEndOverlay] (defaulting to the classic duration pill if null).
  * - Customizable [bottomContent] slot directly below the thumbnail frame.
@@ -65,6 +69,8 @@ fun VideoListItemCard(
     onLongClick: (() -> Unit)? = null,
     previewController: VideoPreviewController? = null,
     isPreviewActive: Boolean = false,
+    embedPreviewSurface: Boolean = true,
+    onActiveThumbnailBoundsChanged: ((LayoutCoordinates) -> Unit)? = null,
     thumbnailCornerRadius: Dp = 0.dp,
     thumbnailHeaders: Map<String, String> = emptyMap(),
     extractPreviewFrameFallback: Boolean = true,
@@ -77,11 +83,16 @@ fun VideoListItemCard(
 ) {
     val hasPreviewUri = !item.previewUri.isNullOrBlank()
 
-    // Derive card-local boolean states so non-participating cards never recompose when
-    // another card becomes active or renders its first frame.
-    val isSurfaceMounted by remember(previewController, item.id, hasPreviewUri, isPreviewActive) {
+    val isActiveTarget by remember(previewController, item.id, hasPreviewUri, isPreviewActive) {
         derivedStateOf {
             hasPreviewUri && previewController != null &&
+                (isPreviewActive || previewController.activeItemId == item.id)
+        }
+    }
+
+    val isSurfaceMounted by remember(previewController, item.id, hasPreviewUri, isPreviewActive, embedPreviewSurface) {
+        derivedStateOf {
+            embedPreviewSurface && hasPreviewUri && previewController != null &&
                 (isPreviewActive || previewController.mountedItemId == item.id)
         }
     }
@@ -94,11 +105,10 @@ fun VideoListItemCard(
         }
     }
 
-    // Keep as State<Float> and read strictly inside graphicsLayer {} (draw phase) so fading the
-    // poster out/in never triggers recomposition or relayout during scroll.
-    val previewAlphaState = animateFloatAsState(
-        targetValue = if (isPreviewPlaying) 1f else 0f,
-        animationSpec = tween(durationMillis = if (isPreviewPlaying) 180 else 60),
+    // Only animate inline poster alpha when embedding the preview inside this card.
+    val inlinePreviewAlphaState = animateFloatAsState(
+        targetValue = if (embedPreviewSurface && isPreviewPlaying) 1f else 0f,
+        animationSpec = if (isPreviewPlaying) tween(durationMillis = 180) else snap(),
         label = "videoPreviewAlpha",
     )
 
@@ -116,16 +126,28 @@ fun VideoListItemCard(
             RoundedCornerShape(0.dp)
         }
 
+        // Only attach onGloballyPositioned to the single active card so scrolling 100s of cards
+        // triggers zero coordinate callbacks.
+        val boundsModifier = if (!embedPreviewSurface && isActiveTarget && onActiveThumbnailBoundsChanged != null) {
+            Modifier.onGloballyPositioned { coords ->
+                if (coords.isAttached) {
+                    onActiveThumbnailBoundsChanged(coords)
+                }
+            }
+        } else {
+            Modifier
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(item.aspectRatio.coerceIn(0.5f, 2.5f))
+                .then(boundsModifier)
                 .clip(frameShape)
                 .background(Color.Black),
         ) {
-            // 1. Live preview surface mounted ONLY while this card hosts the pooled preview player.
-            //    Kept underneath the static thumbnail poster until frame 0 renders and kept mounted
-            //    behind the restored poster on scroll-start to avoid blocking touch-scroll.
+            // 1. Standalone inline preview surface (omitted inside VideoListScreen where a single
+            //    hoisted persistent VideoSurface eliminates all mid-fling AndroidView teardown).
             if (isSurfaceMounted && previewController != null) {
                 VideoSurface(
                     exoPlayer = previewController.exoPlayer,
@@ -135,12 +157,16 @@ fun VideoListItemCard(
                 )
             }
 
-            // 2. Static thumbnail poster layer (fades strictly on the draw layer via graphicsLayer).
-            Box(
-                modifier = Modifier
+            // 2. Static thumbnail poster layer.
+            val posterModifier = if (embedPreviewSurface) {
+                Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = 1f - previewAlphaState.value },
-            ) {
+                    .graphicsLayer { alpha = 1f - inlinePreviewAlphaState.value }
+            } else {
+                Modifier.fillMaxSize()
+            }
+
+            Box(modifier = posterModifier) {
                 if (thumbnailContent != null) {
                     thumbnailContent(item, Modifier.fillMaxSize())
                 } else {
@@ -166,61 +192,14 @@ fun VideoListItemCard(
             }
 
             // 3. Four corner overlay slots on the thumbnail frame.
-            if (topStartOverlay != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp),
-                ) {
-                    topStartOverlay(item, isPreviewPlaying)
-                }
-            }
-
-            if (topEndOverlay != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp),
-                ) {
-                    topEndOverlay(item, isPreviewPlaying)
-                }
-            }
-
-            if (bottomStartOverlay != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp),
-                ) {
-                    bottomStartOverlay(item, isPreviewPlaying)
-                }
-            }
-
-            if (bottomEndOverlay != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp),
-                ) {
-                    bottomEndOverlay(item, isPreviewPlaying)
-                }
-            } else if (item.durationLabel.isNotEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color.Black.copy(alpha = 0.82f))
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = item.durationLabel,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
+            VideoThumbnailCornerOverlays(
+                item = item,
+                isPreviewPlaying = isPreviewPlaying,
+                topStartOverlay = topStartOverlay,
+                topEndOverlay = topEndOverlay,
+                bottomStartOverlay = bottomStartOverlay,
+                bottomEndOverlay = bottomEndOverlay,
+            )
         }
 
         // 4. Bottom slot below the thumbnail frame.
@@ -228,6 +207,72 @@ fun VideoListItemCard(
             bottomContent(item)
         } else {
             DefaultVideoListItemBottomSlot(item = item)
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.VideoThumbnailCornerOverlays(
+    item: VideoListItem,
+    isPreviewPlaying: Boolean,
+    topStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    topEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    bottomStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+    bottomEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
+) {
+    if (topStartOverlay != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(8.dp),
+        ) {
+            topStartOverlay(item, isPreviewPlaying)
+        }
+    }
+
+    if (topEndOverlay != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(8.dp),
+        ) {
+            topEndOverlay(item, isPreviewPlaying)
+        }
+    }
+
+    if (bottomStartOverlay != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(8.dp),
+        ) {
+            bottomStartOverlay(item, isPreviewPlaying)
+        }
+    }
+
+    if (bottomEndOverlay != null) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp),
+        ) {
+            bottomEndOverlay(item, isPreviewPlaying)
+        }
+    } else if (item.durationLabel.isNotEmpty()) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Color.Black.copy(alpha = 0.82f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+        ) {
+            Text(
+                text = item.durationLabel,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+            )
         }
     }
 }
