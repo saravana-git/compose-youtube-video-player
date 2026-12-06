@@ -6,12 +6,12 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Theme color tokens for [com.youtubeplayer.components.VideoPlayer],
- * [com.youtubeplayer.components.YouTubeSeekBar],
- * [com.youtubeplayer.components.YouTubeControlsOverlay], and
- * [com.youtubeplayer.components.YouTubeMiniPlayerContainer].
+ * [com.youtubeplayer.components.VideoSeekBar],
+ * [com.youtubeplayer.components.VideoControlsOverlay], and
+ * [com.youtubeplayer.components.VideoMiniPlayerContainer].
  */
 @Immutable
-data class YouTubePlayerColors(
+data class VideoPlayerColors(
     val accentColor: Color = Color(0xFFFF0000),
     val bufferedColor: Color = Color.White.copy(alpha = 0.5f),
     val trackColor: Color = Color.White.copy(alpha = 0.3f),
@@ -22,7 +22,7 @@ data class YouTubePlayerColors(
 /**
  * Default values and factory helpers for [com.youtubeplayer.components.VideoPlayer] theming.
  */
-object YouTubePlayerDefaults {
+object VideoPlayerDefaults {
     @Composable
     fun colors(
         accentColor: Color = Color(0xFFFF0000),
@@ -30,7 +30,7 @@ object YouTubePlayerDefaults {
         trackColor: Color = Color.White.copy(alpha = 0.3f),
         overlayBackground: Color = Color.Black.copy(alpha = 0.7f),
         previewPillBackground: Color = Color.Black.copy(alpha = 0.85f),
-    ): YouTubePlayerColors = YouTubePlayerColors(
+    ): VideoPlayerColors = VideoPlayerColors(
         accentColor = accentColor,
         bufferedColor = bufferedColor,
         trackColor = trackColor,

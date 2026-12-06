@@ -65,15 +65,15 @@ import kotlinx.coroutines.delay
  *   custom [topBarActions] slot, captions toggle, and settings gear
  * - Center transport bar (previous, play/pause/replay/retry or buffering spinner, next)
  * - Bottom bar with live timestamps, custom [bottomBarActions] slot, mute toggle, fullscreen toggle,
- *   and custom themed [YouTubeSeekBar]
+ *   and custom themed [VideoSeekBar]
  */
 @Composable
-fun YouTubeControlsOverlay(
-    state: YouTubePlayerState,
+fun VideoControlsOverlay(
+    state: VideoPlayerState,
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     isFullscreen: Boolean = state.isFullscreen,
     currentIndex: Int = state.currentIndex,
     queueSize: Int = maxOf(state.playlist.size, 1),
@@ -463,7 +463,7 @@ fun YouTubeControlsOverlay(
                         }
                     }
 
-                    YouTubeSeekBar(
+                    VideoSeekBar(
                         currentPositionMs = displayedPositionMs,
                         bufferedPositionMs = state.bufferedPositionMs,
                         durationMs = state.durationMs,

@@ -58,8 +58,8 @@ internal enum class SettingsSheetPage {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun YouTubeSettingsBottomSheet(
-    state: YouTubePlayerState,
+fun VideoSettingsBottomSheet(
+    state: VideoPlayerState,
     onDismiss: () -> Unit,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
@@ -72,7 +72,7 @@ fun YouTubeSettingsBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
-        YouTubeSettingsSheetContent(
+        VideoSettingsSheetContent(
             state = state,
             onDismiss = onDismiss,
             onQualitySelected = onQualitySelected,
@@ -82,8 +82,8 @@ fun YouTubeSettingsBottomSheet(
 }
 
 @Composable
-internal fun YouTubeSettingsSheetContent(
-    state: YouTubePlayerState,
+internal fun VideoSettingsSheetContent(
+    state: VideoPlayerState,
     onDismiss: () -> Unit,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
     onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,

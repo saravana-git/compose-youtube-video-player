@@ -43,12 +43,12 @@ import com.youtubeplayer.CaptionTrackOption
 import com.youtubeplayer.FullscreenOrientation
 import com.youtubeplayer.R
 import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.YouTubePlayerColors
-import com.youtubeplayer.YouTubePlayerConfig
-import com.youtubeplayer.YouTubePlayerDefaults
-import com.youtubeplayer.YouTubePlayerState
-import com.youtubeplayer.YouTubeVideoItem
-import com.youtubeplayer.rememberYouTubePlayerState
+import com.youtubeplayer.VideoPlayerColors
+import com.youtubeplayer.VideoPlayerConfig
+import com.youtubeplayer.VideoPlayerDefaults
+import com.youtubeplayer.VideoPlayerState
+import com.youtubeplayer.VideoItem
+import com.youtubeplayer.rememberVideoPlayerState
 import kotlinx.coroutines.launch
 
 /**
@@ -111,17 +111,17 @@ fun VideoSurface(
  * - External [ExoPlayer] ownership (custom `OkHttpDataSource.Factory` auth, DRM, codecs, PiP, MediaSession)
  * - Composable slot APIs: [topBarActions], [bottomBarActions], [videoOverlay], and [posterContent]
  * - Controlled [isFullscreen], [onToggleFullscreen], [onBack], [currentIndex], [queueSize], [onPrevious], [onNext]
- * - Configurable [YouTubePlayerConfig] gestures (`seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`)
- * - Configurable [YouTubePlayerColors] theming
+ * - Configurable [VideoPlayerConfig] gestures (`seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`)
+ * - Configurable [VideoPlayerColors] theming
  */
 @Composable
 fun VideoPlayer(
     exoPlayer: ExoPlayer,
     title: String? = null,
     modifier: Modifier = Modifier,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    playerState: YouTubePlayerState = rememberYouTubePlayerState(exoPlayer = exoPlayer, config = config),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    playerState: VideoPlayerState = rememberVideoPlayerState(exoPlayer = exoPlayer, config = config),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     currentIndex: Int = playerState.currentIndex,
     queueSize: Int = maxOf(playerState.playlist.size, exoPlayer.mediaItemCount, 1),
     isFullscreen: Boolean = playerState.isFullscreen,
@@ -158,7 +158,7 @@ fun VideoPlayer(
     }
 
     if (enableFullscreenHandling) {
-        YouTubeFullscreenEffect(
+        VideoFullscreenEffect(
             isFullscreen = isFullscreen,
             onExitFullscreen = {
                 if (onBack != null) onBack() else requestFullscreenChange(false)
@@ -334,7 +334,7 @@ fun VideoPlayer(
             }
 
             if (enableGestures) {
-                YouTubeGestureOverlay(
+                VideoGestureOverlay(
                     onSingleTap = { playerState.toggleControls() },
                     onDoubleTapSeek = { _, deltaMs ->
                         playerState.seekBy(deltaMs)
@@ -347,7 +347,7 @@ fun VideoPlayer(
             }
 
             if (showControlsOverlay) {
-                YouTubeControlsOverlay(
+                VideoControlsOverlay(
                     state = playerState,
                     title = title,
                     subtitle = subtitle,
@@ -371,13 +371,13 @@ fun VideoPlayer(
             videoOverlay?.invoke(this)
         }
 
-        YouTubeFullscreenSwipeHintOverlay(
+        VideoFullscreenSwipeHintOverlay(
             visuals = swipeVisuals,
             colors = colors,
         )
     }
 
-    YouTubeSettingsBottomSheet(
+    VideoSettingsBottomSheet(
         state = playerState,
         onDismiss = { playerState.closeSettings() },
         onQualitySelected = onQualitySelected,
@@ -390,11 +390,11 @@ fun VideoPlayer(
  */
 @Composable
 fun VideoPlayer(
-    state: YouTubePlayerState,
+    state: VideoPlayerState,
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     isFullscreen: Boolean = state.isFullscreen,
     showCollapseButton: Boolean = false,
     onCollapseClick: (() -> Unit)? = null,
@@ -461,8 +461,8 @@ fun VideoPlayer(
     dataSourceFactory: DataSource.Factory? = null,
     subtitle: String? = null,
     subtitleUrl: String? = null,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     onPrevious: (() -> Unit)? = null,
     onNext: (() -> Unit)? = null,
     onToggleFullscreen: ((Boolean) -> Unit)? = null,
@@ -475,7 +475,7 @@ fun VideoPlayer(
 ) {
     val items = remember(videoUrl, title, subtitle, subtitleUrl) {
         listOf(
-            YouTubeVideoItem(
+            VideoItem(
                 id = videoUrl,
                 title = title.orEmpty(),
                 subtitle = subtitle.orEmpty(),
@@ -484,7 +484,7 @@ fun VideoPlayer(
             ),
         )
     }
-    val state = rememberYouTubePlayerState(
+    val state = rememberVideoPlayerState(
         items = items,
         config = config,
         dataSourceFactory = dataSourceFactory,

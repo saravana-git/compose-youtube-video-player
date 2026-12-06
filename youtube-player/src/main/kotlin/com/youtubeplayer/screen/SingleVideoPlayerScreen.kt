@@ -31,15 +31,15 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.youtubeplayer.CaptionTrackOption
 import com.youtubeplayer.FullscreenOrientation
 import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.YouTubePlayerColors
-import com.youtubeplayer.YouTubePlayerConfig
-import com.youtubeplayer.YouTubePlayerDefaults
-import com.youtubeplayer.YouTubePlayerState
-import com.youtubeplayer.YouTubeVideoItem
+import com.youtubeplayer.VideoPlayerColors
+import com.youtubeplayer.VideoPlayerConfig
+import com.youtubeplayer.VideoPlayerDefaults
+import com.youtubeplayer.VideoPlayerState
+import com.youtubeplayer.VideoItem
 import com.youtubeplayer.components.VideoPlayer
-import com.youtubeplayer.components.YouTubeFullscreenEffect
-import com.youtubeplayer.rememberYouTubePlayerState
-import com.youtubeplayer.rememberYouTubeThumbnail
+import com.youtubeplayer.components.VideoFullscreenEffect
+import com.youtubeplayer.rememberVideoPlayerState
+import com.youtubeplayer.rememberVideoThumbnail
 
 /**
  * Single-video player screen experience built on top of [VideoPlayer]:
@@ -52,12 +52,12 @@ import com.youtubeplayer.rememberYouTubeThumbnail
  */
 @Composable
 fun SingleVideoPlayerScreen(
-    video: YouTubeVideoItem,
+    video: VideoItem,
     modifier: Modifier = Modifier,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     dataSourceFactory: DataSource.Factory? = null,
-    playerState: YouTubePlayerState = rememberYouTubePlayerState(
+    playerState: VideoPlayerState = rememberVideoPlayerState(
         items = listOf(video),
         config = config,
         dataSourceFactory = dataSourceFactory,
@@ -71,12 +71,12 @@ fun SingleVideoPlayerScreen(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
     detailsContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     if (enableFullscreenHandling) {
-        YouTubeFullscreenEffect(
+        VideoFullscreenEffect(
             isFullscreen = playerState.isFullscreen,
             onExitFullscreen = { playerState.exitFullscreen() },
             orientation = fullscreenOrientation,
@@ -87,7 +87,7 @@ fun SingleVideoPlayerScreen(
         if (thumbnailContent != null) {
             thumbnailContent(video, posterModifier.background(Color.Black))
         } else {
-            val bmp = rememberYouTubeThumbnail(
+            val bmp = rememberVideoThumbnail(
                 item = video,
                 headers = thumbnailHeaders,
                 extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
@@ -211,9 +211,9 @@ fun SingleVideoPlayerScreen(
     modifier: Modifier = Modifier,
     subtitle: String = "",
     thumbnailUri: String? = null,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
-    playerState: YouTubePlayerState = rememberYouTubePlayerState(
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
+    playerState: VideoPlayerState = rememberVideoPlayerState(
         exoPlayer = exoPlayer,
         config = config,
     ),
@@ -226,12 +226,12 @@ fun SingleVideoPlayerScreen(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
     detailsContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val item = remember(title, subtitle, thumbnailUri, exoPlayer) {
-        YouTubeVideoItem(
+        VideoItem(
             id = exoPlayer.currentMediaItem?.mediaId?.ifEmpty { title } ?: title,
             title = title,
             subtitle = subtitle,
@@ -273,8 +273,8 @@ fun SingleVideoPlayerScreen(
     thumbnailUri: String? = null,
     subtitleUrl: String? = null,
     dataSourceFactory: DataSource.Factory? = null,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     enableFullscreenHandling: Boolean = true,
     thumbnailHeaders: Map<String, String> = emptyMap(),
@@ -284,12 +284,12 @@ fun SingleVideoPlayerScreen(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
     detailsContent: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val item = remember(videoUrl, title, subtitle, thumbnailUri, subtitleUrl) {
-        YouTubeVideoItem(
+        VideoItem(
             id = videoUrl,
             title = title,
             subtitle = subtitle,

@@ -32,7 +32,7 @@ import java.io.IOException
  * [createFastStartLoadControl] directly to get sub-second startup on authenticated or custom streams.
  */
 @OptIn(UnstableApi::class)
-object YouTubePlayerCache {
+object VideoPlayerCache {
 
     private const val CACHE_DIR_NAME = "youtube_player_media_cache"
     private const val DEFAULT_MAX_CACHE_BYTES = 150L * 1024L * 1024L // 150 MB LRU
@@ -115,7 +115,7 @@ object YouTubePlayerCache {
      * and cancels immediately when the coroutine scope changes (e.g. rapid user swiping).
      */
     suspend fun prefetchPlaylistNeighbors(
-        items: List<YouTubeVideoItem>,
+        items: List<VideoItem>,
         currentIndex: Int,
         cacheDataSourceFactory: CacheDataSource.Factory,
         prefetchBytesPerVideo: Long = 2L * 1024L * 1024L,

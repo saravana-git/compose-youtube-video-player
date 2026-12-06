@@ -2,7 +2,7 @@
 
 [![JitPack](https://jitpack.io/v/saravana-git/compose-youtube-video-player.svg)](https://jitpack.io/#saravana-git/compose-youtube-video-player)
 
-A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube experience — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `YouTubeShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoPreviewController`, `YouTubeMiniPlayerContainer`), designed for **inversion of control** with external `ExoPlayer` injection, composable slot APIs, smooth single-instance MP4 list previews, seamless thumbnail posters, and gapless playlist / Shorts queues.
+A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube experience — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed for **inversion of control** with external `ExoPlayer` injection, composable slot APIs, smooth single-instance MP4 list previews, seamless thumbnail posters, and gapless playlist / Shorts queues.
 
 ## Documentation
 
@@ -11,7 +11,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ## Screenshots
 
-### Multi-Video Screen (`MultipleVideoPlayerScreen`) & Fullscreen Shorts-Style Swipe (`YouTubeShortsPager`)
+### Multi-Video Screen (`MultipleVideoPlayerScreen`) & Fullscreen Shorts-Style Swipe (`VideoShortsPager`)
 
 | Portrait Mode (Top `VideoPlayer` + Bottom Playlist) | Fullscreen Shorts-Style Vertical Swipe (Next / Previous) |
 | :---: | :---: |
@@ -23,7 +23,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 | :---: | :---: |
 | <img src="docs/screenshots/player_swipe_enter_fullscreen.gif" alt="Swipe Up to Enter Fullscreen" width="260" /> | <img src="docs/screenshots/player_swipe_exit_fullscreen.gif" alt="Swipe Down to Exit Fullscreen" width="460" /> |
 
-### Swipe-Down Minimize & Swipe-Up Expand (`components.YouTubeMiniPlayerContainer`)
+### Swipe-Down Minimize & Swipe-Up Expand (`components.VideoMiniPlayerContainer`)
 
 <p align="center">
   <img src="docs/screenshots/player_swipe_transition.gif" alt="Swipe Down to Mini-Player and Swipe Up to Expand Animation" width="280" />
@@ -99,20 +99,20 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
 - **Ready-to-Use Screen Experiences (`com.youtubeplayer.screen`)**:
   - **`VideoListScreen`**: YouTube Home-style feed & configurable multi-column grid with static thumbnails (`.jpg`) + smooth single-instance muted MP4 previews (auto-play after configurable scroll-settle delay + instant long-press trigger), pinned toolbar (`titleSlot`, `fixedMenuSlot`, `overflowMenuSlot`), scrollable or pinnable `headerSlot`, 4 thumbnail corner overlays, `itemBottomSlot`, floating `bottomOverlaySlot`, pull-to-refresh, and infinite pagination.
   - **`SingleVideoPlayerScreen`**: Dedicated single-video watch screen built on `components.VideoPlayer` with seamless thumbnail poster shutter, portrait title/subtitle header, optional `detailsContent` slot, and fullscreen handling.
-  - **`MultipleVideoPlayerScreen` & `YouTubeShortsPager`**: Multi-video portrait playlist + full-bleed vertical Shorts swipe built on `components.VideoPlayer` with background neighbor byte & thumbnail pre-caching, real video thumbnail posters, and a `450ms` delayed loading spinner.
-- **Modular Reusable Components (`com.youtubeplayer.components`)**: `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `YouTubeMiniPlayerContainer`, `YouTubeControlsOverlay`, `YouTubeSeekBar`, `YouTubeGestureOverlay`, `YouTubeSettingsBottomSheet`, and `YouTubeFullscreenEffect`.
+  - **`MultipleVideoPlayerScreen` & `VideoShortsPager`**: Multi-video portrait playlist + full-bleed vertical Shorts swipe built on `components.VideoPlayer` with background neighbor byte & thumbnail pre-caching, real video thumbnail posters, and a `450ms` delayed loading spinner.
+- **Modular Reusable Components (`com.youtubeplayer.components`)**: `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `VideoMiniPlayerContainer`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, and `VideoFullscreenEffect`.
 - **Inversion of Control (`exoPlayer: ExoPlayer`)**: Supply your own Media3 `ExoPlayer` (custom `OkHttpDataSource.Factory` auth headers, DRM, FFmpeg/AV1 codecs, PiP, MediaSession) — the library never destroys externally owned players.
 - **Composable Slot APIs**: Customize chrome and metadata via `topBarActions`, `bottomBarActions`, `videoOverlay`, `posterContent`, `detailsContent`, and `VideoListScreen` toolbar/header/corner/bottom slots.
-- **Reactive Telemetry & Controls (`YouTubePlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
-- **Configurable Theming (`YouTubePlayerColors`) & Gestures (`YouTubePlayerConfig`)**: Brand colors via `YouTubePlayerDefaults.colors(...)` and tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `loadingSpinnerDelayMs`, and `autoHideControlsTimeoutMs`.
+- **Reactive Telemetry & Controls (`VideoPlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
+- **Configurable Theming (`VideoPlayerColors`) & Gestures (`VideoPlayerConfig`)**: Brand colors via `VideoPlayerDefaults.colors(...)` and tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `loadingSpinnerDelayMs`, and `autoHideControlsTimeoutMs`.
 
 ## Package & Public API Overview
 
 | Package | Public APIs |
 | --- | --- |
-| `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `YouTubeShortsPager` |
-| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `rememberVideoPreviewController`, `YouTubeMiniPlayerContainer`, `YouTubeMiniPlayerState`, `MiniPlayerMode`, `rememberYouTubeMiniPlayerState`, `YouTubeControlsOverlay`, `YouTubeSeekBar`, `YouTubeMiniProgressBar`, `YouTubeGestureOverlay`, `YouTubeSettingsBottomSheet`, `YouTubeFullscreenEffect` |
-| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `YouTubeVideoItem`, `YouTubePlayerConfig`, `YouTubePlayerState`, `rememberYouTubePlayerState`, `YouTubePlayerColors`, `YouTubePlayerDefaults`, `YouTubePlayerCache`, `YouTubeThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+| `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
+| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
+| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
 
 ## Quick Start
 
@@ -203,21 +203,21 @@ MultipleVideoPlayerScreen(
 )
 ```
 
-### 4. Standalone Gapless Shorts Feed — `com.youtubeplayer.screen.YouTubeShortsPager`
+### 4. Standalone Gapless Shorts Feed — `com.youtubeplayer.screen.VideoShortsPager`
 
 ```kotlin
-import com.youtubeplayer.YouTubePlayerCache
-import com.youtubeplayer.screen.YouTubeShortsPager
+import com.youtubeplayer.VideoPlayerCache
+import com.youtubeplayer.screen.VideoShortsPager
 
 // Built-in managed players enable fast-start buffering + LRU disk pre-caching automatically.
 // For external ExoPlayer instances (e.g. custom OkHttpDataSource auth), wrap your factory in 2 lines:
-val cachedFactory = YouTubePlayerCache.createCachedDataSourceFactory(context, okHttpDataSourceFactory)
+val cachedFactory = VideoPlayerCache.createCachedDataSourceFactory(context, okHttpDataSourceFactory)
 val exoPlayer = ExoPlayer.Builder(context)
-    .setLoadControl(YouTubePlayerCache.createFastStartLoadControl())
+    .setLoadControl(VideoPlayerCache.createFastStartLoadControl())
     .setMediaSourceFactory(DefaultMediaSourceFactory(cachedFactory))
     .build()
 
-YouTubeShortsPager(
+VideoShortsPager(
     exoPlayer = exoPlayer,
     items = shortsItems,
     prefetchCacheDataSourceFactory = cachedFactory, // Prefetches next (+1, +2) and prev (-1) videos automatically
@@ -231,9 +231,9 @@ YouTubeShortsPager(
 import com.youtubeplayer.*
 import com.youtubeplayer.components.VideoPlayer
 
-val playerState = rememberYouTubePlayerState(
+val playerState = rememberVideoPlayerState(
     exoPlayer = exoPlayer,
-    config = YouTubePlayerConfig(
+    config = VideoPlayerConfig(
         autoHideControlsTimeoutMs = 3_000L,
         seekStepMs = 10_000L,
         enableDoubleTapSeek = true,
@@ -250,7 +250,7 @@ VideoPlayer(
         .fillMaxWidth()
         .aspectRatio(16f / 9f),
     playerState = playerState,
-    colors = YouTubePlayerDefaults.colors(
+    colors = VideoPlayerDefaults.colors(
         accentColor = Color(0xFFFF0000),
     ),
     currentIndex = currentIndex,
@@ -274,16 +274,16 @@ VideoPlayer(
 )
 ```
 
-### 6. Swipe-Down Mini-Player Container — `com.youtubeplayer.components.YouTubeMiniPlayerContainer`
+### 6. Swipe-Down Mini-Player Container — `com.youtubeplayer.components.VideoMiniPlayerContainer`
 
 ```kotlin
 import com.youtubeplayer.components.MiniPlayerMode
-import com.youtubeplayer.components.YouTubeMiniPlayerContainer
-import com.youtubeplayer.components.rememberYouTubeMiniPlayerState
+import com.youtubeplayer.components.VideoMiniPlayerContainer
+import com.youtubeplayer.components.rememberVideoMiniPlayerState
 
-val miniPlayerState = rememberYouTubeMiniPlayerState(initialMode = MiniPlayerMode.EXPANDED)
+val miniPlayerState = rememberVideoMiniPlayerState(initialMode = MiniPlayerMode.EXPANDED)
 
-YouTubeMiniPlayerContainer(
+VideoMiniPlayerContainer(
     playerState = playerState,
     miniPlayerState = miniPlayerState,
     backgroundContent = { /* Home feed behind mini-player */ },
@@ -295,11 +295,11 @@ YouTubeMiniPlayerContainer(
 
 For the best swipe, startup, and scrolling experience (especially with external `ExoPlayer` instances or local-network MP4 servers), see the full **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)**:
 
-- **Wire fast-start `LoadControl`:** Use `YouTubePlayerCache.createFastStartLoadControl(bufferForPlaybackMs = 250)` for LAN MP4s (or `500ms` for WAN) instead of Media3's `2500ms` default.
-- **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` (e.g., singleton `OkHttpClient` + `OkHttpDataSource.Factory`) with `YouTubePlayerCache.createCachedDataSourceFactory(...)` and pass it to `prefetchCacheDataSourceFactory`.
+- **Wire fast-start `LoadControl`:** Use `VideoPlayerCache.createFastStartLoadControl(bufferForPlaybackMs = 250)` for LAN MP4s (or `500ms` for WAN) instead of Media3's `2500ms` default.
+- **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` (e.g., singleton `OkHttpClient` + `OkHttpDataSource.Factory`) with `VideoPlayerCache.createCachedDataSourceFactory(...)` and pass it to `prefetchCacheDataSourceFactory`.
 - **Pre-load the queue once:** Call `exoPlayer.setMediaItems(queue)` + `prepare()` once and use `exoPlayer.seekTo(page, 0L)` on swipe rather than calling `setMediaItem` + `prepare()` on every swipe.
-- **High-bitrate / LAN MP4s:** Increase `YouTubePlayerConfig.prefetchBytesPerVideo` to `4 MB`+ for 1080p/4K files and prefer `faststart` MP4s (`moov` atom at file start).
-- **Seamless video thumbnail posters:** Set `YouTubeVideoItem.thumbnailUri` (with optional `thumbnailHeaders`) or pass your Coil/Glide composable via `thumbnailContent` (with `ContentScale.Fit`) — or rely on automatic frame-0 extraction (`extractVideoFrameThumbnails = true`). A `450ms` `loadingSpinnerDelayMs` keeps fast transitions spinner-free so the thumbnail comes alive seamlessly.
+- **High-bitrate / LAN MP4s:** Increase `VideoPlayerConfig.prefetchBytesPerVideo` to `4 MB`+ for 1080p/4K files and prefer `faststart` MP4s (`moov` atom at file start).
+- **Seamless video thumbnail posters:** Set `VideoItem.thumbnailUri` (with optional `thumbnailHeaders`) or pass your Coil/Glide composable via `thumbnailContent` (with `ContentScale.Fit`) — or rely on automatic frame-0 extraction (`extractVideoFrameThumbnails = true`). A `450ms` `loadingSpinnerDelayMs` keeps fast transitions spinner-free so the thumbnail comes alive seamlessly.
 - **Smooth `VideoListScreen` previews:** Supply both `thumbnailUri` and lightweight faststart `previewUri` clips when available, and pass your singleton `OkHttpDataSource.Factory` via `previewDataSourceFactory` so muted previews reuse auth headers, sockets, and the shared LRU disk cache.
 
 ## Library Structure
@@ -309,7 +309,7 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
 | `screen/VideoListScreen.kt` | YouTube Home-style video list/grid screen with toolbar/header/bottom/corner slots, pagination, pull-to-refresh & smooth single-preview engine |
 | `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `components.VideoPlayer` with portrait header, details slot & fullscreen |
-| `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `YouTubeShortsPager` built on `components.VideoPlayer` |
+| `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `VideoShortsPager` built on `components.VideoPlayer` |
 | `components/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
 | `components/VideoPreviewPlayer.kt` | Single-instance muted `ExoPlayer` preview controller & center-focused candidate selector for smooth scrolling |
 | `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, zero-flicker preview crossfade, 4 corner overlays & bottom slot |
@@ -322,9 +322,9 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `VideoListModels.kt` | `VideoListItem` & `VideoListConfig` dedicated to `VideoListScreen` |
 | `VideoPlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `VideoThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
-| `VideoPlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
-| `VideoPlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
-| `VideoPlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |
+| `VideoPlayerColors.kt` | `VideoPlayerColors` & `VideoPlayerDefaults.colors(...)` theme tokens |
+| `VideoPlayerModels.kt` | `VideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `VideoPlayerConfig` |
+| `VideoPlayerState.kt` | `VideoPlayerState` telemetry & controls + `rememberVideoPlayerState` overloads |
 | `VideoPlayerSample.kt` | Reference samples for all integration patterns |
 | `src/test/.../VideoPlayerLogicTest.kt` | Unit tests for seek clamping, formatting, gestures, state transitions, prefetching, thumbnail caching, preview focus & pagination |
 | `docs/CONSUMER_GUIDE.md` | Consumer integration, caching, LAN MP4 & `VideoListScreen` performance best practices |

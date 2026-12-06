@@ -25,16 +25,16 @@ import java.net.URL
 
 /**
  * Lightweight, zero-dependency in-memory thumbnail cache and loader supporting:
- * 1. Explicit [YouTubeVideoItem.thumbnailUri] images (HTTP/HTTPS, `content://`, `file://`) with
+ * 1. Explicit [VideoItem.thumbnailUri] images (HTTP/HTTPS, `content://`, `file://`) with
  *    optional custom request headers (e.g. API key / Bearer token).
- * 2. Automatic frame-0 extraction via [MediaMetadataRetriever] when [YouTubeVideoItem.thumbnailUri]
+ * 2. Automatic frame-0 extraction via [MediaMetadataRetriever] when [VideoItem.thumbnailUri]
  *    is not provided, so swiping between raw MP4 videos still previews the real opening frame.
  *
  * Host apps already using Coil/Glide with custom auth can alternatively pass a `thumbnailContent`
  * composable slot directly to [com.youtubeplayer.screen.SingleVideoPlayerScreen],
- * [com.youtubeplayer.screen.MultipleVideoPlayerScreen], or [com.youtubeplayer.screen.YouTubeShortsPager].
+ * [com.youtubeplayer.screen.MultipleVideoPlayerScreen], or [com.youtubeplayer.screen.VideoShortsPager].
  */
-object YouTubeThumbnailCache {
+object VideoThumbnailCache {
 
     private const val MAX_CACHE_KB = 24 * 1024 // 24 MB bounded RAM cache
     private const val MAX_DIMENSION_PX = 1080
@@ -46,7 +46,7 @@ object YouTubeThumbnailCache {
         }
     }
 
-    internal fun cacheKey(item: YouTubeVideoItem): String {
+    internal fun cacheKey(item: VideoItem): String {
         return cacheKey(thumbnailUri = item.thumbnailUri, fallbackMediaUri = item.mediaUri)
     }
 
@@ -60,13 +60,13 @@ object YouTubeThumbnailCache {
             ?: ""
     }
 
-    fun getCached(item: YouTubeVideoItem): ImageBitmap? =
+    fun getCached(item: VideoItem): ImageBitmap? =
         cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
 
     fun getCached(item: VideoListItem): ImageBitmap? =
         cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
 
-    fun putCached(item: YouTubeVideoItem, bitmap: ImageBitmap) {
+    fun putCached(item: VideoItem, bitmap: ImageBitmap) {
         val key = cacheKey(item)
         if (key.isNotEmpty()) memoryCache.put(key, bitmap)
     }
@@ -85,7 +85,7 @@ object YouTubeThumbnailCache {
      */
     suspend fun loadThumbnail(
         context: Context,
-        item: YouTubeVideoItem,
+        item: VideoItem,
         headers: Map<String, String> = emptyMap(),
         extractVideoFrameFallback: Boolean = true,
     ): ImageBitmap? = loadThumbnail(
@@ -147,7 +147,7 @@ object YouTubeThumbnailCache {
      */
     suspend fun prefetchNeighborThumbnails(
         context: Context,
-        items: List<YouTubeVideoItem>,
+        items: List<VideoItem>,
         currentIndex: Int,
         headers: Map<String, String> = emptyMap(),
         extractVideoFrameFallback: Boolean = true,
@@ -297,21 +297,21 @@ internal fun computeInSampleSize(width: Int, height: Int, maxDimension: Int): In
 
 /**
  * Remembers and asynchronously loads a cached [ImageBitmap] thumbnail for [item]
- * (preferring [YouTubeVideoItem.thumbnailUri], falling back to frame-0 extraction when enabled).
+ * (preferring [VideoItem.thumbnailUri], falling back to frame-0 extraction when enabled).
  */
 @Composable
-internal fun rememberYouTubeThumbnail(
-    item: YouTubeVideoItem,
+internal fun rememberVideoThumbnail(
+    item: VideoItem,
     headers: Map<String, String> = emptyMap(),
     extractVideoFrameFallback: Boolean = true,
 ): ImageBitmap? {
     val context = LocalContext.current
-    val key = remember(item.thumbnailUri, item.mediaUri) { YouTubeThumbnailCache.cacheKey(item) }
-    var bitmap by remember(key) { mutableStateOf(YouTubeThumbnailCache.getCached(item)) }
+    val key = remember(item.thumbnailUri, item.mediaUri) { VideoThumbnailCache.cacheKey(item) }
+    var bitmap by remember(key) { mutableStateOf(VideoThumbnailCache.getCached(item)) }
 
     LaunchedEffect(key, headers, extractVideoFrameFallback) {
         if (bitmap == null) {
-            bitmap = YouTubeThumbnailCache.loadThumbnail(
+            bitmap = VideoThumbnailCache.loadThumbnail(
                 context = context.applicationContext,
                 item = item,
                 headers = headers,
@@ -335,14 +335,14 @@ internal fun rememberVideoListThumbnail(
     extractVideoFrameFallback: Boolean = true,
 ): ImageBitmap? {
     val context = LocalContext.current
-    val key = remember(item.thumbnailUri, item.previewUri) { YouTubeThumbnailCache.cacheKey(item) }
+    val key = remember(item.thumbnailUri, item.previewUri) { VideoThumbnailCache.cacheKey(item) }
     var bitmap by remember(key) {
-        mutableStateOf(if (key.isNotEmpty()) YouTubeThumbnailCache.getCached(item) else null)
+        mutableStateOf(if (key.isNotEmpty()) VideoThumbnailCache.getCached(item) else null)
     }
 
     LaunchedEffect(key, headers, extractVideoFrameFallback) {
         if (key.isNotEmpty() && bitmap == null) {
-            bitmap = YouTubeThumbnailCache.loadThumbnail(
+            bitmap = VideoThumbnailCache.loadThumbnail(
                 context = context.applicationContext,
                 item = item,
                 headers = headers,

@@ -46,14 +46,14 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
 import com.youtubeplayer.components.MiniPlayerMode
 import com.youtubeplayer.components.VideoPlayer
-import com.youtubeplayer.components.YouTubeMiniPlayerContainer
-import com.youtubeplayer.components.rememberYouTubeMiniPlayerState
+import com.youtubeplayer.components.VideoMiniPlayerContainer
+import com.youtubeplayer.components.rememberVideoMiniPlayerState
 import com.youtubeplayer.screen.MultipleVideoPlayerScreen
 import com.youtubeplayer.screen.SingleVideoPlayerScreen
 import com.youtubeplayer.screen.VideoListScreen
 
 /**
- * Primary [VideoPlayer] component sample: host app injects its own [ExoPlayer], custom [YouTubePlayerColors],
+ * Primary [VideoPlayer] component sample: host app injects its own [ExoPlayer], custom [VideoPlayerColors],
  * controlled fullscreen/queue callbacks, and custom Composable slots ([topBarActions],
  * [bottomBarActions], and [videoOverlay]).
  */
@@ -66,9 +66,9 @@ fun ExternalExoPlayerSample(
     var currentIndex by remember { mutableIntStateOf(0) }
     val queueSize = maxOf(exoPlayer.mediaItemCount, 1)
 
-    val playerState = rememberYouTubePlayerState(
+    val playerState = rememberVideoPlayerState(
         exoPlayer = exoPlayer,
-        config = YouTubePlayerConfig(
+        config = VideoPlayerConfig(
             autoHideControlsTimeoutMs = 3_000L,
             seekStepMs = 10_000L,
             enableDoubleTapSeek = true,
@@ -85,7 +85,7 @@ fun ExternalExoPlayerSample(
             .fillMaxWidth()
             .aspectRatio(16f / 9f),
         playerState = playerState,
-        colors = YouTubePlayerDefaults.colors(
+        colors = VideoPlayerDefaults.colors(
             accentColor = Color(0xFFFF0000),
         ),
         currentIndex = currentIndex,
@@ -157,7 +157,7 @@ fun ExternalExoPlayerSample(
  * Single-video screen sample using [SingleVideoPlayerScreen].
  */
 @Composable
-fun SimpleInlineYouTubePlayerSample(
+fun SimpleInlineVideoPlayerSample(
     modifier: Modifier = Modifier,
 ) {
     SingleVideoPlayerScreen(
@@ -172,26 +172,26 @@ fun SimpleInlineYouTubePlayerSample(
  * Full YouTube-style watch experience sample with swipe-down mini-player and home feed.
  */
 @Composable
-fun YouTubeWatchScreenSample(
+fun VideoWatchScreenSample(
     modifier: Modifier = Modifier,
 ) {
     val samplePlaylist = remember {
         listOf(
-            YouTubeVideoItem(
+            VideoItem(
                 id = "bbb",
                 title = "Big Buck Bunny (Open Movie)",
                 subtitle = "Blender Foundation • 1.2M views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
                 durationLabel = "9:56",
             ),
-            YouTubeVideoItem(
+            VideoItem(
                 id = "elephants",
                 title = "Elephants Dream",
                 subtitle = "Blender Open Movie • 840K views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
                 durationLabel = "10:53",
             ),
-            YouTubeVideoItem(
+            VideoItem(
                 id = "sintel",
                 title = "Sintel — Fantasy Short Film",
                 subtitle = "Blender Studio • 2.4M views",
@@ -201,16 +201,16 @@ fun YouTubeWatchScreenSample(
         )
     }
 
-    val playerState = rememberYouTubePlayerState(
+    val playerState = rememberVideoPlayerState(
         items = samplePlaylist,
-        config = YouTubePlayerConfig(
+        config = VideoPlayerConfig(
             autoHideControlsTimeoutMs = 3_000L,
             seekStepMs = 10_000L,
             autoPlay = true,
         ),
     )
 
-    val miniPlayerState = rememberYouTubeMiniPlayerState(
+    val miniPlayerState = rememberVideoMiniPlayerState(
         initialMode = MiniPlayerMode.EXPANDED,
     )
 
@@ -218,7 +218,7 @@ fun YouTubeWatchScreenSample(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        YouTubeMiniPlayerContainer(
+        VideoMiniPlayerContainer(
             playerState = playerState,
             miniPlayerState = miniPlayerState,
             backgroundContent = {
@@ -328,33 +328,33 @@ fun YouTubeWatchScreenSample(
  * - Fullscreen: vertical swipe up/down (like YouTube Shorts) to jump to next/previous video
  */
 @Composable
-fun YouTubePlaylistShortsSample(
+fun VideoPlaylistShortsSample(
     modifier: Modifier = Modifier,
 ) {
     val playlist = remember {
         listOf(
-            YouTubeVideoItem(
+            VideoItem(
                 id = "bbb",
                 title = "Big Buck Bunny (Open Movie)",
                 subtitle = "Blender Foundation • 1.2M views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
                 durationLabel = "9:56",
             ),
-            YouTubeVideoItem(
+            VideoItem(
                 id = "elephants",
                 title = "Elephants Dream",
                 subtitle = "Blender Open Movie • 840K views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
                 durationLabel = "10:53",
             ),
-            YouTubeVideoItem(
+            VideoItem(
                 id = "sintel",
                 title = "Sintel — Fantasy Short Film",
                 subtitle = "Blender Studio • 2.4M views",
                 mediaUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
                 durationLabel = "14:48",
             ),
-            YouTubeVideoItem(
+            VideoItem(
                 id = "tears",
                 title = "Tears of Steel",
                 subtitle = "Blender Institute • 1.9M views",

@@ -79,7 +79,7 @@ internal data class DoubleTapSeekState(
  * - When [enableDoubleTapSeek] is true, double tap on left/right seeks ±[seekStepMs] with ripple & chevrons
  */
 @Composable
-fun YouTubeGestureOverlay(
+fun VideoGestureOverlay(
     onSingleTap: () -> Unit,
     onDoubleTapSeek: (SeekDirection, Long) -> Unit,
     modifier: Modifier = Modifier,

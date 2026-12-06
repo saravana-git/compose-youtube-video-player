@@ -38,22 +38,22 @@ import java.util.Locale
  *
  * Designed for inversion of control: host apps can construct and own [exoPlayer] (for custom
  * `DataSource.Factory` auth, codecs, DRM, PiP, or MediaSession) and pass it via
- * [rememberYouTubePlayerState].
+ * [rememberVideoPlayerState].
  */
 @Stable
-class YouTubePlayerState(
+class VideoPlayerState(
     val exoPlayer: ExoPlayer,
-    val config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    val config: VideoPlayerConfig = VideoPlayerConfig(),
     private val coroutineScope: CoroutineScope? = null,
     private val ownsPlayer: Boolean = false,
 ) {
-    var playlist: List<YouTubeVideoItem> by mutableStateOf(emptyList())
+    var playlist: List<VideoItem> by mutableStateOf(emptyList())
         private set
 
     var currentIndex: Int by mutableIntStateOf(0)
         private set
 
-    val currentVideo: YouTubeVideoItem?
+    val currentVideo: VideoItem?
         get() = playlist.getOrNull(currentIndex)
 
     val hasNext: Boolean
@@ -158,7 +158,7 @@ class YouTubePlayerState(
      * Loads a playlist into [exoPlayer] and prepares gapless playback.
      */
     fun setPlaylist(
-        items: List<YouTubeVideoItem>,
+        items: List<VideoItem>,
         startIndex: Int = 0,
         playWhenReady: Boolean = config.autoPlay,
     ) {
@@ -634,7 +634,7 @@ class YouTubePlayerState(
     }
 }
 
-private fun YouTubeVideoItem.toMediaItem(): MediaItem {
+private fun VideoItem.toMediaItem(): MediaItem {
     val builder = MediaItem.Builder()
         .setMediaId(id)
         .setUri(Uri.parse(mediaUri))
@@ -652,22 +652,22 @@ private fun YouTubeVideoItem.toMediaItem(): MediaItem {
 }
 
 /**
- * Primary [rememberYouTubePlayerState] overload for host apps supplying their own Media3 [ExoPlayer].
+ * Primary [rememberVideoPlayerState] overload for host apps supplying their own Media3 [ExoPlayer].
  *
  * The supplied [exoPlayer] is never released by this composable (preserving PiP, background playback,
  * custom `DataSource.Factory` auth, DRM, and navigation continuity).
  */
 @Composable
-fun rememberYouTubePlayerState(
+fun rememberVideoPlayerState(
     exoPlayer: ExoPlayer,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
     manageLifecycle: Boolean = false,
     customQualities: List<VideoQualityOption>? = null,
     customCaptions: List<CaptionTrackOption>? = null,
-): YouTubePlayerState {
+): VideoPlayerState {
     val scope = rememberCoroutineScope()
     val state = remember(exoPlayer, config) {
-        YouTubePlayerState(
+        VideoPlayerState(
             exoPlayer = exoPlayer,
             config = config,
             coroutineScope = scope,
@@ -681,7 +681,7 @@ fun rememberYouTubePlayerState(
         }
     }
 
-    AttachYouTubePlayerEffects(
+    AttachVideoPlayerEffects(
         state = state,
         config = config,
         manageLifecycle = manageLifecycle && config.pauseOnLifecycleStop,
@@ -693,26 +693,26 @@ fun rememberYouTubePlayerState(
 }
 
 /**
- * Convenience [rememberYouTubePlayerState] overload that creates, manages, and releases an internal
+ * Convenience [rememberVideoPlayerState] overload that creates, manages, and releases an internal
  * Media3 [ExoPlayer] for the given [items], optionally configured with a custom [dataSourceFactory].
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberYouTubePlayerState(
-    items: List<YouTubeVideoItem>,
+fun rememberVideoPlayerState(
+    items: List<VideoItem>,
     initialIndex: Int = 0,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
     dataSourceFactory: DataSource.Factory? = null,
     externalPlayer: ExoPlayer? = null,
     customQualities: List<VideoQualityOption>? = null,
     customCaptions: List<CaptionTrackOption>? = null,
-): YouTubePlayerState {
+): VideoPlayerState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     val cachedDataSourceFactory = remember(context, dataSourceFactory, config.enablePreCaching, externalPlayer) {
         if (externalPlayer == null && config.enablePreCaching) {
-            YouTubePlayerCache.createCachedDataSourceFactory(
+            VideoPlayerCache.createCachedDataSourceFactory(
                 context = context.applicationContext,
                 upstreamFactory = dataSourceFactory,
             )
@@ -724,7 +724,7 @@ fun rememberYouTubePlayerState(
     val state = remember(externalPlayer, dataSourceFactory, cachedDataSourceFactory, config) {
         val player = externalPlayer ?: ExoPlayer.Builder(context.applicationContext).apply {
             setLoadControl(
-                YouTubePlayerCache.createFastStartLoadControl(
+                VideoPlayerCache.createFastStartLoadControl(
                     bufferForPlaybackMs = config.bufferForPlaybackMs,
                 ),
             )
@@ -733,7 +733,7 @@ fun rememberYouTubePlayerState(
                 setMediaSourceFactory(DefaultMediaSourceFactory(effectiveFactory))
             }
         }.build()
-        YouTubePlayerState(
+        VideoPlayerState(
             exoPlayer = player,
             config = config,
             coroutineScope = scope,
@@ -762,7 +762,7 @@ fun rememberYouTubePlayerState(
         val factory = cachedDataSourceFactory ?: return@LaunchedEffect
         if (!config.enablePreCaching || state.playlist.size <= 1) return@LaunchedEffect
         delay(200L)
-        YouTubePlayerCache.prefetchPlaylistNeighbors(
+        VideoPlayerCache.prefetchPlaylistNeighbors(
             items = state.playlist,
             currentIndex = state.currentIndex,
             cacheDataSourceFactory = factory,
@@ -770,7 +770,7 @@ fun rememberYouTubePlayerState(
         )
     }
 
-    AttachYouTubePlayerEffects(
+    AttachVideoPlayerEffects(
         state = state,
         config = config,
         manageLifecycle = externalPlayer == null && config.pauseOnLifecycleStop,
@@ -782,9 +782,9 @@ fun rememberYouTubePlayerState(
 }
 
 @Composable
-private fun AttachYouTubePlayerEffects(
-    state: YouTubePlayerState,
-    config: YouTubePlayerConfig,
+private fun AttachVideoPlayerEffects(
+    state: VideoPlayerState,
+    config: VideoPlayerConfig,
     manageLifecycle: Boolean,
     customQualities: List<VideoQualityOption>?,
     customCaptions: List<CaptionTrackOption>?,

@@ -71,17 +71,17 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.youtubeplayer.CaptionTrackOption
 import com.youtubeplayer.FullscreenOrientation
 import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.YouTubePlayerCache
-import com.youtubeplayer.YouTubePlayerColors
-import com.youtubeplayer.YouTubePlayerConfig
-import com.youtubeplayer.YouTubePlayerDefaults
-import com.youtubeplayer.YouTubePlayerState
-import com.youtubeplayer.YouTubeThumbnailCache
-import com.youtubeplayer.YouTubeVideoItem
+import com.youtubeplayer.VideoPlayerCache
+import com.youtubeplayer.VideoPlayerColors
+import com.youtubeplayer.VideoPlayerConfig
+import com.youtubeplayer.VideoPlayerDefaults
+import com.youtubeplayer.VideoPlayerState
+import com.youtubeplayer.VideoThumbnailCache
+import com.youtubeplayer.VideoItem
 import com.youtubeplayer.components.VideoPlayer
-import com.youtubeplayer.components.YouTubeFullscreenEffect
-import com.youtubeplayer.rememberYouTubePlayerState
-import com.youtubeplayer.rememberYouTubeThumbnail
+import com.youtubeplayer.components.VideoFullscreenEffect
+import com.youtubeplayer.rememberVideoPlayerState
+import com.youtubeplayer.rememberVideoThumbnail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -91,7 +91,7 @@ import kotlinx.coroutines.launch
  *
  * - **Portrait mode:** Shows the 16:9 [VideoPlayer] pinned at the top and the scrollable current
  *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
- * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) backed by
+ * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([VideoShortsPager]) backed by
  *   [VideoPlayer] so users can swipe **up** for the next video and **down** for the previous video while
  *   seeing the real thumbnail poster of the next/previous video seamlessly come alive into playback
  *   (no jarring instant spinner).
@@ -99,13 +99,13 @@ import kotlinx.coroutines.launch
 @OptIn(UnstableApi::class)
 @Composable
 fun MultipleVideoPlayerScreen(
-    playlist: List<YouTubeVideoItem>,
+    playlist: List<VideoItem>,
     modifier: Modifier = Modifier,
     playlistTitle: String = "Current Playlist",
     initialIndex: Int = 0,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
-    playerState: YouTubePlayerState = rememberYouTubePlayerState(
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
+    playerState: VideoPlayerState = rememberVideoPlayerState(
         items = playlist,
         initialIndex = initialIndex,
         config = config,
@@ -119,14 +119,14 @@ fun MultipleVideoPlayerScreen(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
+    fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
     val items = playerState.playlist.ifEmpty { playlist }
 
     if (enableFullscreenHandling) {
-        YouTubeFullscreenEffect(
+        VideoFullscreenEffect(
             isFullscreen = playerState.isFullscreen,
             onExitFullscreen = { playerState.exitFullscreen() },
             orientation = fullscreenOrientation,
@@ -150,7 +150,7 @@ fun MultipleVideoPlayerScreen(
     }
 
     if (playerState.isFullscreen) {
-        YouTubeShortsPager(
+        VideoShortsPager(
             items = items,
             playerState = playerState,
             colors = colors,
@@ -190,18 +190,18 @@ fun MultipleVideoPlayerScreen(
  * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by an externally supplied [ExoPlayer].
  *
  * Displays the real thumbnail poster of each adjacent video (via [thumbnailContent],
- * [YouTubeVideoItem.thumbnailUri], or automatic frame-0 extraction) and delays the loading spinner
- * by [YouTubePlayerConfig.loadingSpinnerDelayMs] so short decode transitions feel seamless.
+ * [VideoItem.thumbnailUri], or automatic frame-0 extraction) and delays the loading spinner
+ * by [VideoPlayerConfig.loadingSpinnerDelayMs] so short decode transitions feel seamless.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun YouTubeShortsPager(
+fun VideoShortsPager(
     exoPlayer: ExoPlayer,
-    items: List<YouTubeVideoItem>,
+    items: List<VideoItem>,
     modifier: Modifier = Modifier,
-    config: YouTubePlayerConfig = YouTubePlayerConfig(),
-    playerState: YouTubePlayerState = rememberYouTubePlayerState(exoPlayer = exoPlayer, config = config),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    config: VideoPlayerConfig = VideoPlayerConfig(),
+    playerState: VideoPlayerState = rememberVideoPlayerState(exoPlayer = exoPlayer, config = config),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     thumbnailHeaders: Map<String, String> = emptyMap(),
     onPageChanged: ((Int) -> Unit)? = null,
@@ -211,11 +211,11 @@ fun YouTubeShortsPager(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
+    fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
-    YouTubeShortsPager(
+    VideoShortsPager(
         items = items,
         playerState = playerState,
         colors = colors,
@@ -237,11 +237,11 @@ fun YouTubeShortsPager(
 
 @OptIn(UnstableApi::class)
 @Composable
-internal fun YouTubeShortsPager(
-    items: List<YouTubeVideoItem>,
-    playerState: YouTubePlayerState,
+internal fun VideoShortsPager(
+    items: List<VideoItem>,
+    playerState: VideoPlayerState,
     modifier: Modifier = Modifier,
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     initialPageOffsetFraction: Float = 0f,
     prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     thumbnailHeaders: Map<String, String> = emptyMap(),
@@ -252,9 +252,9 @@ internal fun YouTubeShortsPager(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
+    fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
     if (items.isEmpty()) return
 
@@ -323,7 +323,7 @@ internal fun YouTubeShortsPager(
         val factory = prefetchCacheDataSourceFactory ?: return@LaunchedEffect
         if (!playerState.config.enablePreCaching || items.size <= 1) return@LaunchedEffect
         delay(200L)
-        YouTubePlayerCache.prefetchPlaylistNeighbors(
+        VideoPlayerCache.prefetchPlaylistNeighbors(
             items = items,
             currentIndex = playerState.currentIndex,
             cacheDataSourceFactory = factory,
@@ -343,7 +343,7 @@ internal fun YouTubeShortsPager(
         if (thumbnailContent != null || fullscreenPreviewContent != null || videoSurfaceOverride != null) {
             return@LaunchedEffect
         }
-        YouTubeThumbnailCache.prefetchNeighborThumbnails(
+        VideoThumbnailCache.prefetchNeighborThumbnails(
             context = context.applicationContext,
             items = items,
             currentIndex = playerState.currentIndex,
@@ -467,7 +467,7 @@ internal fun YouTubeShortsPager(
 
 @Composable
 private fun FullscreenShortsPosterCover(
-    item: YouTubeVideoItem,
+    item: VideoItem,
     index: Int,
     total: Int,
     isNext: Boolean,
@@ -475,8 +475,8 @@ private fun FullscreenShortsPosterCover(
     spinnerDelayMs: Long,
     thumbnailHeaders: Map<String, String>,
     extractVideoFrameFallback: Boolean,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)?,
-    fullscreenPreviewContent: (@Composable (item: YouTubeVideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)?,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)?,
+    fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     // Only show a subtle spinner if decoding genuinely stalls beyond spinnerDelayMs (default 450ms).
@@ -505,7 +505,7 @@ private fun FullscreenShortsPosterCover(
             }
 
             else -> {
-                val loadedBitmap = rememberYouTubeThumbnail(
+                val loadedBitmap = rememberVideoThumbnail(
                     item = item,
                     headers = thumbnailHeaders,
                     extractVideoFrameFallback = extractVideoFrameFallback,
@@ -556,10 +556,10 @@ private fun FullscreenShortsPosterCover(
 
 @Composable
 private fun PortraitPlaylistLayout(
-    items: List<YouTubeVideoItem>,
+    items: List<VideoItem>,
     playlistTitle: String,
-    playerState: YouTubePlayerState,
-    colors: YouTubePlayerColors,
+    playerState: VideoPlayerState,
+    colors: VideoPlayerColors,
     thumbnailHeaders: Map<String, String>,
     modifier: Modifier = Modifier,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
@@ -567,8 +567,8 @@ private fun PortraitPlaylistLayout(
     topBarActions: (@Composable RowScope.() -> Unit)? = null,
     bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
     videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: YouTubeVideoItem, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
+    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = playerState.currentIndex.coerceIn(0, items.lastIndex),
@@ -606,7 +606,7 @@ private fun PortraitPlaylistLayout(
                 if (thumbnailContent != null) {
                     thumbnailContent(currentItem, true, posterModifier.background(Color.Black))
                 } else {
-                    val bmp = rememberYouTubeThumbnail(
+                    val bmp = rememberVideoThumbnail(
                         item = currentItem,
                         headers = thumbnailHeaders,
                         extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
@@ -733,13 +733,13 @@ private fun PortraitPlaylistLayout(
 @Composable
 private fun PlaylistVideoRow(
     index: Int,
-    item: YouTubeVideoItem,
+    item: VideoItem,
     isCurrent: Boolean,
     accentColor: Color,
     thumbnailHeaders: Map<String, String>,
     extractVideoFrameFallback: Boolean,
     onClick: () -> Unit,
-    thumbnailContent: (@Composable (item: YouTubeVideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
+    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
 ) {
     val rowBackground = if (isCurrent) {
         accentColor.copy(alpha = 0.12f)
@@ -786,7 +786,7 @@ private fun PlaylistVideoRow(
             if (thumbnailContent != null) {
                 thumbnailContent(item, isCurrent, Modifier.fillMaxSize())
             } else {
-                val bmp = rememberYouTubeThumbnail(
+                val bmp = rememberVideoThumbnail(
                     item = item,
                     headers = thumbnailHeaders,
                     extractVideoFrameFallback = extractVideoFrameFallback,
@@ -878,7 +878,7 @@ private fun DefaultPlaylistThumbnail(
 
 @Composable
 private fun DefaultFullscreenShortsFallbackCard(
-    item: YouTubeVideoItem,
+    item: VideoItem,
     index: Int,
     total: Int,
     isNext: Boolean,

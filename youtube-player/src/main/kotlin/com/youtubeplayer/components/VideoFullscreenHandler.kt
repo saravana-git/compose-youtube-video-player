@@ -107,9 +107,9 @@ internal fun computeFullscreenSwipeVisuals(
 }
 
 @Composable
-internal fun YouTubeFullscreenSwipeHintOverlay(
+internal fun VideoFullscreenSwipeHintOverlay(
     visuals: FullscreenSwipeVisuals,
-    colors: YouTubePlayerColors,
+    colors: VideoPlayerColors,
     modifier: Modifier = Modifier,
 ) {
     val label = visuals.hintText
@@ -165,7 +165,7 @@ internal fun YouTubeFullscreenSwipeHintOverlay(
  * - Intercepts the system Back button to exit fullscreen first
  */
 @Composable
-fun YouTubeFullscreenEffect(
+fun VideoFullscreenEffect(
     isFullscreen: Boolean,
     onExitFullscreen: () -> Unit,
     orientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,

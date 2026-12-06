@@ -42,13 +42,13 @@ import kotlin.math.roundToInt
 
 /**
  * Custom YouTube-style timeline scrubber featuring:
- * - Configurable [YouTubePlayerColors] for track, buffer, accent, and scrub preview pill
+ * - Configurable [VideoPlayerColors] for track, buffer, accent, and scrub preview pill
  * - Animated track height & thumb radius while scrubbing
  * - Floating timestamp preview pill above the thumb during drag
  * - Immediate tap-to-seek and smooth horizontal drag-to-scrub
  */
 @Composable
-fun YouTubeSeekBar(
+fun VideoSeekBar(
     currentPositionMs: Long,
     bufferedPositionMs: Long,
     durationMs: Long,
@@ -56,7 +56,7 @@ fun YouTubeSeekBar(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     modifier: Modifier = Modifier,
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     showPreviewTooltip: Boolean = true,
 ) {
     val safeDuration = durationMs.coerceAtLeast(0L)
@@ -224,12 +224,12 @@ fun YouTubeSeekBar(
  * Thin 2dp YouTube-style non-interactive progress strip used along the bottom edge of the mini-player.
  */
 @Composable
-fun YouTubeMiniProgressBar(
+fun VideoMiniProgressBar(
     currentPositionMs: Long,
     bufferedPositionMs: Long,
     durationMs: Long,
     modifier: Modifier = Modifier,
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
 ) {
     val safeDuration = durationMs.coerceAtLeast(0L)
     val playedFraction = if (safeDuration > 0L) {

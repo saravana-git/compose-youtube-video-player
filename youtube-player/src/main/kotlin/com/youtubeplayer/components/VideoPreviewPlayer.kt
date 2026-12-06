@@ -23,7 +23,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import com.youtubeplayer.VideoListConfig
-import com.youtubeplayer.YouTubePlayerCache
+import com.youtubeplayer.VideoPlayerCache
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -216,7 +216,7 @@ private fun buildPreviewExoPlayer(
     dataSourceFactory: DataSource.Factory?,
 ): ExoPlayer {
     val appContext = context.applicationContext
-    val loadControl = YouTubePlayerCache.createFastStartLoadControl(
+    val loadControl = VideoPlayerCache.createFastStartLoadControl(
         bufferForPlaybackMs = config.previewBufferForPlaybackMs,
         bufferForPlaybackAfterRebufferMs = (config.previewBufferForPlaybackMs * 2).coerceAtLeast(400),
         minBufferMs = 2_000,
@@ -233,7 +233,7 @@ private fun buildPreviewExoPlayer(
         .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ false)
 
     val effectiveFactory = if (config.enablePreviewCaching) {
-        YouTubePlayerCache.createCachedDataSourceFactory(
+        VideoPlayerCache.createCachedDataSourceFactory(
             context = appContext,
             upstreamFactory = dataSourceFactory,
         )

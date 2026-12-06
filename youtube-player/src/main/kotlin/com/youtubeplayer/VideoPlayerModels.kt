@@ -8,7 +8,7 @@ import java.util.Locale
  * Represents a single playable video item in a playlist or standalone player.
  */
 @Immutable
-data class YouTubeVideoItem(
+data class VideoItem(
     val id: String,
     val title: String,
     val subtitle: String = "",
@@ -86,7 +86,7 @@ enum class SeekDirection {
  * Behavioural and gesture configuration for [com.youtubeplayer.components.VideoPlayer].
  */
 @Immutable
-data class YouTubePlayerConfig(
+data class VideoPlayerConfig(
     val autoHideControlsTimeoutMs: Long = 3_000L,
     val seekStepMs: Long = 10_000L,
     val enableDoubleTapSeek: Boolean = true,

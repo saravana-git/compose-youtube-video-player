@@ -85,7 +85,7 @@ private enum class ContainerVerticalDragMode {
  * State holder driving YouTube's swipe-down-to-mini-player transition.
  */
 @Stable
-class YouTubeMiniPlayerState(
+class VideoMiniPlayerState(
     initialMode: MiniPlayerMode = MiniPlayerMode.EXPANDED,
     private val scope: CoroutineScope,
 ) {
@@ -164,12 +164,12 @@ class YouTubeMiniPlayerState(
 }
 
 @Composable
-fun rememberYouTubeMiniPlayerState(
+fun rememberVideoMiniPlayerState(
     initialMode: MiniPlayerMode = MiniPlayerMode.EXPANDED,
-): YouTubeMiniPlayerState {
+): VideoMiniPlayerState {
     val scope = rememberCoroutineScope()
     return remember(scope) {
-        YouTubeMiniPlayerState(
+        VideoMiniPlayerState(
             initialMode = initialMode,
             scope = scope,
         )
@@ -181,14 +181,14 @@ fun rememberYouTubeMiniPlayerState(
  * - Swipe DOWN to collapse into a bottom mini-player, swipe UP from expanded to enter fullscreen,
  *   and swipe DOWN from fullscreen to exit back to portrait
  * - Single mounted [PlayerView] across expanded, dragging, mini-player, and fullscreen states (zero flicker)
- * - Customizable [YouTubePlayerColors] and slot APIs ([topBarActions], [bottomBarActions], [videoOverlay])
+ * - Customizable [VideoPlayerColors] and slot APIs ([topBarActions], [bottomBarActions], [videoOverlay])
  */
 @Composable
-fun YouTubeMiniPlayerContainer(
-    playerState: YouTubePlayerState,
+fun VideoMiniPlayerContainer(
+    playerState: VideoPlayerState,
     modifier: Modifier = Modifier,
-    miniPlayerState: YouTubeMiniPlayerState = rememberYouTubeMiniPlayerState(),
-    colors: YouTubePlayerColors = YouTubePlayerDefaults.colors(),
+    miniPlayerState: VideoMiniPlayerState = rememberVideoMiniPlayerState(),
+    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     miniPlayerHeight: Dp = 64.dp,
     miniPlayerBottomPadding: Dp = 0.dp,
     onNextClick: (() -> Unit)? = null,
@@ -567,7 +567,7 @@ fun YouTubeMiniPlayerContainer(
                 }
 
                 if (miniBarAlpha > 0.01f) {
-                    YouTubeMiniProgressBar(
+                    VideoMiniProgressBar(
                         currentPositionMs = playerState.currentPositionMs,
                         bufferedPositionMs = playerState.bufferedPositionMs,
                         durationMs = playerState.durationMs,

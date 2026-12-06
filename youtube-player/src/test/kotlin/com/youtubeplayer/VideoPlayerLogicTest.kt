@@ -106,9 +106,9 @@ class VideoPlayerLogicTest {
 
     @Test
     fun playerState_controlMethodsUpdateTelemetryState() {
-        val state = YouTubePlayerState(
+        val state = VideoPlayerState(
             exoPlayer = fakeExoPlayer(),
-            config = YouTubePlayerConfig(defaultSpeed = 1.25f),
+            config = VideoPlayerConfig(defaultSpeed = 1.25f),
         )
         assertEquals(1.25f, state.playbackSpeed, 0.001f)
         assertTrue(state.areControlsVisible)
@@ -134,7 +134,7 @@ class VideoPlayerLogicTest {
 
     @Test
     fun playerState_resetsFirstFrameRenderedOnItemTransition() {
-        val state = YouTubePlayerState(exoPlayer = fakeExoPlayer())
+        val state = VideoPlayerState(exoPlayer = fakeExoPlayer())
         state.isFirstFrameRendered = true
         assertTrue(state.isFirstFrameRendered)
 
@@ -180,20 +180,20 @@ class VideoPlayerLogicTest {
         assertEquals(2, computeInSampleSize(width = 3840, height = 2160, maxDimension = 1080))
         assertEquals(4, computeInSampleSize(width = 7680, height = 4320, maxDimension = 1080))
 
-        val withThumb = YouTubeVideoItem(
+        val withThumb = VideoItem(
             id = "1",
             title = "A",
             mediaUri = "https://example.com/a.mp4",
             thumbnailUri = "https://example.com/a.jpg",
         )
-        assertEquals("https://example.com/a.jpg", YouTubeThumbnailCache.cacheKey(withThumb))
+        assertEquals("https://example.com/a.jpg", VideoThumbnailCache.cacheKey(withThumb))
 
-        val withoutThumb = YouTubeVideoItem(
+        val withoutThumb = VideoItem(
             id = "2",
             title = "B",
             mediaUri = "https://example.com/b.mp4",
         )
-        assertEquals("frame:https://example.com/b.mp4", YouTubeThumbnailCache.cacheKey(withoutThumb))
+        assertEquals("frame:https://example.com/b.mp4", VideoThumbnailCache.cacheKey(withoutThumb))
 
         val listItemWithStaticThumb = VideoListItem(
             id = "3",
@@ -201,14 +201,14 @@ class VideoPlayerLogicTest {
             thumbnailUri = "https://example.com/c.jpg",
             previewUri = "https://example.com/c_preview.mp4",
         )
-        assertEquals("https://example.com/c.jpg", YouTubeThumbnailCache.cacheKey(listItemWithStaticThumb))
+        assertEquals("https://example.com/c.jpg", VideoThumbnailCache.cacheKey(listItemWithStaticThumb))
 
         val listItemPreviewOnly = VideoListItem(
             id = "4",
             title = "D",
             previewUri = "https://example.com/d_preview.mp4",
         )
-        assertEquals("frame:https://example.com/d_preview.mp4", YouTubeThumbnailCache.cacheKey(listItemPreviewOnly))
+        assertEquals("frame:https://example.com/d_preview.mp4", VideoThumbnailCache.cacheKey(listItemPreviewOnly))
     }
 
     @Test

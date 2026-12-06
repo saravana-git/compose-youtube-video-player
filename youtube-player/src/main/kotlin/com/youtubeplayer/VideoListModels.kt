@@ -36,7 +36,7 @@ data class VideoListConfig(
     val mutePreview: Boolean = true,
     /** Loop preview clips seamlessly while the card remains focused. */
     val loopPreview: Boolean = true,
-    /** Cache preview clips in the shared bounded [YouTubePlayerCache] LRU disk cache. */
+    /** Cache preview clips in the shared bounded [VideoPlayerCache] LRU disk cache. */
     val enablePreviewCaching: Boolean = true,
     /** Fast-start buffer threshold (ms) for preview playback. */
     val previewBufferForPlaybackMs: Int = 200,
