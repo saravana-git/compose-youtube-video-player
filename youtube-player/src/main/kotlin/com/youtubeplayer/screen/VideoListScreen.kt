@@ -171,6 +171,7 @@ fun VideoListScreen(
     // inside LazyVerticalGrid rows.
     var containerRootOffset by remember { mutableStateOf(Offset.Zero) }
     var activeThumbnailBounds by remember { mutableStateOf<IntRect?>(null) }
+    var confirmedBoundsSession by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     // Clear manual preview if the item is removed/filtered out (e.g. via search header).
     LaunchedEffect(itemsById, manualPreviewItemId) {
@@ -415,6 +416,7 @@ fun VideoListScreen(
                                         )
                                         if (rect.width > 0 && rect.height > 0) {
                                             activeThumbnailBounds = rect
+                                            confirmedBoundsSession = item.id to previewController.playSessionId
                                         }
                                     },
                                     thumbnailCornerRadius = resolvedCornerRadius,
@@ -472,6 +474,7 @@ fun VideoListScreen(
                     gridState = gridState,
                     itemsById = itemsById,
                     boundsProvider = { activeThumbnailBounds },
+                    confirmedSessionProvider = { confirmedBoundsSession },
                     cornerRadius = resolvedCornerRadius,
                     thumbnailTopStartOverlay = thumbnailTopStartOverlay,
                     thumbnailTopEndOverlay = thumbnailTopEndOverlay,
@@ -504,6 +507,7 @@ private fun HoistedVideoPreviewOverlay(
     gridState: LazyGridState,
     itemsById: Map<String, VideoListItem>,
     boundsProvider: () -> IntRect?,
+    confirmedSessionProvider: () -> Pair<String, Int>?,
     cornerRadius: Dp,
     thumbnailTopStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
     thumbnailTopEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)?,
@@ -516,7 +520,11 @@ private fun HoistedVideoPreviewOverlay(
     }
 
     val activeItem = previewController.activeItemId?.let { itemsById[it] }
+    val expectedSession = activeItem?.let { it.id to previewController.playSessionId }
+    val hasFreshBounds = expectedSession != null && confirmedSessionProvider() == expectedSession
+
     val showOverlay = activeItem != null &&
+        hasFreshBounds &&
         previewController.isFirstFrameRendered &&
         !gridState.isScrollInProgress
 

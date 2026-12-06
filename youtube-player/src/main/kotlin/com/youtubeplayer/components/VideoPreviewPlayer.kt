@@ -138,6 +138,10 @@ class VideoPreviewController internal constructor(
     var hasEverPlayed: Boolean by mutableStateOf(false)
         internal set
 
+    /** Monotonic counter incremented on every [playPreview] invocation so hosted overlays require fresh bounds. */
+    var playSessionId: Int by mutableStateOf(0)
+        internal set
+
     /** ID of the item actively playing a preview, or null while scrolling/idle. */
     var activeItemId: String? by mutableStateOf(null)
         internal set
@@ -171,7 +175,12 @@ class VideoPreviewController internal constructor(
             stopPreview()
             return
         }
+        if (activeItemId == itemId && loadedItemId == itemId && loadedPreviewUri == previewUri) {
+            exoPlayer.playWhenReady = true
+            return
+        }
         hasEverPlayed = true
+        playSessionId++
         exoPlayer.volume = if (mutePreview) 0f else 1f
         exoPlayer.repeatMode = if (loopPreview) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
 
