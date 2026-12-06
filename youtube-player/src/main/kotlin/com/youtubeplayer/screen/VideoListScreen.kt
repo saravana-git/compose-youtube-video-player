@@ -166,10 +166,9 @@ fun VideoListScreen(
     var manualPreviewItemId by remember { mutableStateOf<String?>(null) }
     var isOverflowMenuExpanded by remember { mutableStateOf(false) }
 
-    // Container root origin + active card's thumbnail bounds (relative to the list viewport Box)
-    // used to position the single hoisted persistent VideoSurface without ever embedding AndroidViews
-    // inside LazyVerticalGrid rows.
-    var containerRootOffset by remember { mutableStateOf(Offset.Zero) }
+    // Container root origin (non-reactive ref so placement updates trigger zero recompositions)
+    // + active card's thumbnail bounds relative to the list viewport Box.
+    val containerRootOffsetRef = remember { object { var value = Offset.Zero } }
     var activeThumbnailBounds by remember { mutableStateOf<IntRect?>(null) }
     var confirmedBoundsSession by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
@@ -177,6 +176,14 @@ fun VideoListScreen(
     LaunchedEffect(itemsById, manualPreviewItemId) {
         val currentManual = manualPreviewItemId
         if (currentManual != null && currentManual !in itemsById) {
+            manualPreviewItemId = null
+            previewController.pauseForScroll()
+        }
+    }
+
+    // Pause previews while pull-to-refresh is active so refresh requests have full bandwidth.
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
             manualPreviewItemId = null
             previewController.pauseForScroll()
         }
@@ -330,7 +337,7 @@ fun VideoListScreen(
                     .clipToBounds()
                     .onGloballyPositioned { coords ->
                         if (coords.isAttached) {
-                            containerRootOffset = coords.positionInRoot()
+                            containerRootOffsetRef.value = coords.positionInRoot()
                         }
                     },
             ) {
@@ -406,8 +413,9 @@ fun VideoListScreen(
                                     embedPreviewSurface = false,
                                     onActiveThumbnailBoundsChanged = { coords ->
                                         val pos = coords.positionInRoot()
-                                        val left = (pos.x - containerRootOffset.x).roundToInt()
-                                        val top = (pos.y - containerRootOffset.y).roundToInt()
+                                        val origin = containerRootOffsetRef.value
+                                        val left = (pos.x - origin.x).roundToInt()
+                                        val top = (pos.y - origin.y).roundToInt()
                                         val rect = IntRect(
                                             left = left,
                                             top = top,
@@ -528,10 +536,20 @@ private fun HoistedVideoPreviewOverlay(
         previewController.isFirstFrameRendered &&
         !gridState.isScrollInProgress
 
-    // Smooth 180ms fade-in when stationary; instant 0ms snap to invisible on scroll-start so
-    // the overlay never lags behind the scrolling card underneath.
+    // While actively loading frame 0 (stationary), keep alpha at 0.001f (0/255 invisible) rather
+    // than 0f so Android HWUI still invokes TextureView.draw() -> onSurfaceTextureAvailable() on
+    // all OEMs. During scrolling (activeItem == null), drop to 0f so HWUI skips drawing completely.
+    val isPreparingActivePreview = activeItem != null && !gridState.isScrollInProgress
+    val targetAlpha = when {
+        showOverlay -> 1f
+        isPreparingActivePreview -> 0.001f
+        else -> 0f
+    }
+
+    // Smooth 180ms fade-in when stationary; instant 0ms snap on scroll-start so the overlay never
+    // drifts behind the scrolling card underneath.
     val overlayAlphaState = animateFloatAsState(
-        targetValue = if (showOverlay) 1f else 0f,
+        targetValue = targetAlpha,
         animationSpec = if (showOverlay) tween(durationMillis = 180) else snap(),
         label = "hoistedPreviewOverlayAlpha",
     )
