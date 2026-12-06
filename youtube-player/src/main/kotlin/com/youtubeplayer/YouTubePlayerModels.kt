@@ -83,7 +83,7 @@ enum class SeekDirection {
 }
 
 /**
- * Behavioural and gesture configuration for [com.youtubeplayer.component.VideoPlayer].
+ * Behavioural and gesture configuration for [com.youtubeplayer.components.VideoPlayer].
  */
 @Immutable
 data class YouTubePlayerConfig(

@@ -2,6 +2,8 @@ package com.youtubeplayer
 
 import androidx.compose.ui.geometry.Offset
 import androidx.media3.exoplayer.ExoPlayer
+import com.youtubeplayer.components.DoubleTapSeekState
+import com.youtubeplayer.components.computeFullscreenSwipeVisuals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -1,4 +1,4 @@
-package com.youtubeplayer.component
+package com.youtubeplayer.components
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -40,22 +40,14 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.youtubeplayer.CaptionTrackOption
-import com.youtubeplayer.ENTER_FULLSCREEN_SWIPE_THRESHOLD
-import com.youtubeplayer.EXIT_FULLSCREEN_SWIPE_THRESHOLD
 import com.youtubeplayer.FullscreenOrientation
 import com.youtubeplayer.R
 import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.YouTubeControlsOverlay
-import com.youtubeplayer.YouTubeFullscreenEffect
-import com.youtubeplayer.YouTubeFullscreenSwipeHintOverlay
-import com.youtubeplayer.YouTubeGestureOverlay
 import com.youtubeplayer.YouTubePlayerColors
 import com.youtubeplayer.YouTubePlayerConfig
 import com.youtubeplayer.YouTubePlayerDefaults
 import com.youtubeplayer.YouTubePlayerState
-import com.youtubeplayer.YouTubeSettingsBottomSheet
 import com.youtubeplayer.YouTubeVideoItem
-import com.youtubeplayer.computeFullscreenSwipeVisuals
 import com.youtubeplayer.rememberYouTubePlayerState
 import kotlinx.coroutines.launch
 

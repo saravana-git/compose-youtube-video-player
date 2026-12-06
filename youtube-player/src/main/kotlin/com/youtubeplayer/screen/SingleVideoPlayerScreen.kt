@@ -31,13 +31,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.youtubeplayer.CaptionTrackOption
 import com.youtubeplayer.FullscreenOrientation
 import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.YouTubeFullscreenEffect
 import com.youtubeplayer.YouTubePlayerColors
 import com.youtubeplayer.YouTubePlayerConfig
 import com.youtubeplayer.YouTubePlayerDefaults
 import com.youtubeplayer.YouTubePlayerState
 import com.youtubeplayer.YouTubeVideoItem
-import com.youtubeplayer.component.VideoPlayer
+import com.youtubeplayer.components.VideoPlayer
+import com.youtubeplayer.components.YouTubeFullscreenEffect
 import com.youtubeplayer.rememberYouTubePlayerState
 import com.youtubeplayer.rememberYouTubeThumbnail
 

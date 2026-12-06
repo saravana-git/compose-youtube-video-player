@@ -41,7 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
-import com.youtubeplayer.component.VideoPlayer
+import com.youtubeplayer.components.MiniPlayerMode
+import com.youtubeplayer.components.VideoPlayer
+import com.youtubeplayer.components.YouTubeMiniPlayerContainer
+import com.youtubeplayer.components.rememberYouTubeMiniPlayerState
 import com.youtubeplayer.screen.MultipleVideoPlayerScreen
 import com.youtubeplayer.screen.SingleVideoPlayerScreen
 

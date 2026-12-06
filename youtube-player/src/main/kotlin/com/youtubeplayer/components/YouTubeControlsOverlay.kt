@@ -1,5 +1,6 @@
-package com.youtubeplayer
+package com.youtubeplayer.components
 
+import com.youtubeplayer.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn

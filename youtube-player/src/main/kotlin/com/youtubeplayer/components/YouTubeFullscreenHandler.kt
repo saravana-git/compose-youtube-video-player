@@ -1,5 +1,6 @@
-package com.youtubeplayer
+package com.youtubeplayer.components
 
+import com.youtubeplayer.*
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper

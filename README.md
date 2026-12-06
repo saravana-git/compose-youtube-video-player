@@ -95,16 +95,16 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
 - **Reactive Telemetry & Controls (`YouTubePlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
 - **Configurable Theming (`YouTubePlayerColors`)**: Brand the accent red, buffered track, unplayed track, scrim background, and scrub preview pill via `YouTubePlayerDefaults.colors(...)`.
 - **Flexible Gestures (`YouTubePlayerConfig`)**: Tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `autoHideControlsTimeoutMs`, and `defaultSpeed`.
-- **Gapless YouTube Shorts & Playlist Screens**: `screen.SingleVideoPlayerScreen`, `screen.MultipleVideoPlayerScreen`, and `screen.YouTubeShortsPager` are built on top of the reusable `component.VideoPlayer` and support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
-- **Swipe-Down Mini-Player**: `YouTubeMiniPlayerContainer` collapses smoothly into a 64dp docked bottom bar with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states.
+- **Gapless YouTube Shorts & Playlist Screens**: `screen.SingleVideoPlayerScreen`, `screen.MultipleVideoPlayerScreen`, and `screen.YouTubeShortsPager` are built on top of the reusable `components.VideoPlayer` and support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
+- **Swipe-Down Mini-Player**: `components.YouTubeMiniPlayerContainer` collapses smoothly into a 64dp docked bottom bar with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states.
 
 ## Quick Start
 
-### 1. Core Component — `com.youtubeplayer.component.VideoPlayer` (External `ExoPlayer`, Slots & Theming)
+### 1. Core Component — `com.youtubeplayer.components.VideoPlayer` (External `ExoPlayer`, Slots & Theming)
 
 ```kotlin
 import com.youtubeplayer.*
-import com.youtubeplayer.component.VideoPlayer
+import com.youtubeplayer.components.VideoPlayer
 
 val playerState = rememberYouTubePlayerState(
     exoPlayer = exoPlayer,
@@ -212,18 +212,18 @@ For the best swipe and startup experience (especially with external `ExoPlayer` 
 | Module / File | Responsibility |
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
-| `component/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
-| `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `component.VideoPlayer` with portrait header, details slot & fullscreen |
-| `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `YouTubeShortsPager` built on `component.VideoPlayer` |
+| `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `components.VideoPlayer` with portrait header, details slot & fullscreen |
+| `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `YouTubeShortsPager` built on `components.VideoPlayer` |
+| `components/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
+| `components/YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
+| `components/YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
+| `components/YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
+| `components/YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
+| `components/YouTubeFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
+| `components/YouTubeMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
 | `YouTubePlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `YouTubeThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
 | `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
 | `YouTubePlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
 | `YouTubePlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |
-| `YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
-| `YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
-| `YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
-| `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
-| `YouTubeFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
-| `YouTubeMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
 | `YouTubePlayerSample.kt` | Reference samples for all integration patterns |

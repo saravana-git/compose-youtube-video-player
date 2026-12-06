@@ -171,7 +171,7 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 ```
 
 - **Screen Experiences (`SingleVideoPlayerScreen` & `MultipleVideoPlayerScreen`):** Default to `FullscreenOrientation.UNSPECIFIED`, keeping fullscreen on the **exact current mobile orientation** without forcing rotation. Pass `FullscreenOrientation.LANDSCAPE` or `FullscreenOrientation.PORTRAIT` if you want to lock orientation explicitly.
-- **Standalone Core Component (`component.VideoPlayer`):** Defaults to `FullscreenOrientation.LANDSCAPE`; override via `fullscreenOrientation`.
+- **Standalone Core Component (`components.VideoPlayer`):** Defaults to `FullscreenOrientation.LANDSCAPE`; override via `fullscreenOrientation`.
 
 ---
 

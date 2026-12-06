@@ -1,5 +1,6 @@
-package com.youtubeplayer
+package com.youtubeplayer.components
 
+import com.youtubeplayer.*
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
