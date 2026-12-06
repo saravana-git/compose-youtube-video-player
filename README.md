@@ -95,15 +95,16 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
 - **Reactive Telemetry & Controls (`YouTubePlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
 - **Configurable Theming (`YouTubePlayerColors`)**: Brand the accent red, buffered track, unplayed track, scrim background, and scrub preview pill via `YouTubePlayerDefaults.colors(...)`.
 - **Flexible Gestures (`YouTubePlayerConfig`)**: Tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `autoHideControlsTimeoutMs`, and `defaultSpeed`.
-- **Gapless YouTube Shorts & Playlist Screens**: `YouTubeShortsPager` and `YouTubePlaylistPlayerScreen` support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
+- **Gapless YouTube Shorts & Playlist Screens**: `screen.SingleVideoPlayerScreen`, `screen.MultipleVideoPlayerScreen`, and `screen.YouTubeShortsPager` are built on top of the reusable `component.VideoPlayer` and support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
 - **Swipe-Down Mini-Player**: `YouTubeMiniPlayerContainer` collapses smoothly into a 64dp docked bottom bar with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states.
 
 ## Quick Start
 
-### 1. Primary API — External `ExoPlayer` with Slots, Telemetry & Theming
+### 1. Core Component — `com.youtubeplayer.component.VideoPlayer` (External `ExoPlayer`, Slots & Theming)
 
 ```kotlin
 import com.youtubeplayer.*
+import com.youtubeplayer.component.VideoPlayer
 
 val playerState = rememberYouTubePlayerState(
     exoPlayer = exoPlayer,
@@ -117,7 +118,7 @@ val playerState = rememberYouTubePlayerState(
     ),
 )
 
-YouTubeVideoPlayer(
+VideoPlayer(
     exoPlayer = exoPlayer,
     title = "Custom Authenticated Stream",
     modifier = Modifier
@@ -148,22 +149,38 @@ YouTubeVideoPlayer(
 )
 ```
 
-### 2. Convenience Overload — Single URL with Optional `DataSource.Factory`
+### 2. Single-Video Screen Experience — `com.youtubeplayer.screen.SingleVideoPlayerScreen`
 
 ```kotlin
-YouTubeVideoPlayer(
+import com.youtubeplayer.screen.SingleVideoPlayerScreen
+
+SingleVideoPlayerScreen(
     videoUrl = "https://example.com/protected/stream.m3u8",
     title = "Protected Stream",
+    subtitle = "Channel Name",
+    thumbnailUri = "https://example.com/protected/thumb.jpg",
     dataSourceFactory = okHttpDataSourceFactory, // Optional auth / headers
-    modifier = Modifier
-        .fillMaxWidth()
-        .aspectRatio(16f / 9f),
 )
 ```
 
-### 3. Gapless YouTube Shorts Vertical Feed (`YouTubeShortsPager`) with Instant Pre-Caching
+### 3. Multi-Video Playlist & Shorts Screen Experience — `com.youtubeplayer.screen.MultipleVideoPlayerScreen`
 
 ```kotlin
+import com.youtubeplayer.screen.MultipleVideoPlayerScreen
+
+MultipleVideoPlayerScreen(
+    playlist = playlist,
+    playlistTitle = "Blender Open Movies",
+    fullscreenOrientation = FullscreenOrientation.UNSPECIFIED, // Follows device orientation by default
+    prefetchCacheDataSourceFactory = cachedFactory, // Optional: pass when supplying your own external ExoPlayer
+)
+```
+
+### 4. Standalone Gapless Shorts Feed — `com.youtubeplayer.screen.YouTubeShortsPager`
+
+```kotlin
+import com.youtubeplayer.screen.YouTubeShortsPager
+
 // Built-in managed players enable fast-start buffering + LRU disk pre-caching automatically.
 // For external ExoPlayer instances (e.g. custom OkHttpDataSource auth), wrap your factory in 2 lines:
 val cachedFactory = YouTubePlayerCache.createCachedDataSourceFactory(context, okHttpDataSourceFactory)
@@ -177,17 +194,6 @@ YouTubeShortsPager(
     items = shortsItems,
     prefetchCacheDataSourceFactory = cachedFactory, // Prefetches next (+1, +2) and prev (-1) videos automatically
     onPageChanged = { page -> exoPlayer.seekTo(page, 0L) },
-)
-```
-
-### 4. Multi-Video Playlist Screen (`YouTubePlaylistPlayerScreen`)
-
-```kotlin
-YouTubePlaylistPlayerScreen(
-    playlist = playlist,
-    playlistTitle = "Blender Open Movies",
-    fullscreenOrientation = FullscreenOrientation.UNSPECIFIED, // Follows device orientation by default
-    prefetchCacheDataSourceFactory = cachedFactory, // Optional: pass when supplying your own external ExoPlayer
 )
 ```
 
@@ -206,17 +212,18 @@ For the best swipe and startup experience (especially with external `ExoPlayer` 
 | Module / File | Responsibility |
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
+| `component/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
+| `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `component.VideoPlayer` with portrait header, details slot & fullscreen |
+| `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `YouTubeShortsPager` built on `component.VideoPlayer` |
 | `YouTubePlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `YouTubeThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
 | `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |
 | `YouTubePlayerModels.kt` | `YouTubeVideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `YouTubePlayerConfig` |
 | `YouTubePlayerState.kt` | `YouTubePlayerState` telemetry & controls + `rememberYouTubePlayerState` overloads |
-| `YouTubeVideoPlayer.kt` | Primary `ExoPlayer` API, `DataSource.Factory` convenience overload, poster shutter, and `YouTubeVideoSurface` |
 | `YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
 | `YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
 | `YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
 | `YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
 | `YouTubeFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
 | `YouTubeMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
-| `YouTubePlaylistPlayerScreen.kt` | Top player + bottom playlist screen and gapless `YouTubeShortsPager` |
 | `YouTubePlayerSample.kt` | Reference samples for all integration patterns |

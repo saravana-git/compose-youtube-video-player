@@ -5,7 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 /**
- * Theme color tokens for [YouTubeVideoPlayer], [YouTubeSeekBar], [YouTubeControlsOverlay],
+ * Theme color tokens for [com.youtubeplayer.component.VideoPlayer], [YouTubeSeekBar], [YouTubeControlsOverlay],
  * and [YouTubeMiniPlayerContainer].
  */
 @Immutable
@@ -18,7 +18,7 @@ data class YouTubePlayerColors(
 )
 
 /**
- * Default values and factory helpers for [YouTubeVideoPlayer] theming.
+ * Default values and factory helpers for [com.youtubeplayer.component.VideoPlayer] theming.
  */
 object YouTubePlayerDefaults {
     @Composable

@@ -1,4 +1,4 @@
-package com.youtubeplayer
+package com.youtubeplayer.component
 
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -39,6 +39,24 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.youtubeplayer.CaptionTrackOption
+import com.youtubeplayer.ENTER_FULLSCREEN_SWIPE_THRESHOLD
+import com.youtubeplayer.EXIT_FULLSCREEN_SWIPE_THRESHOLD
+import com.youtubeplayer.FullscreenOrientation
+import com.youtubeplayer.R
+import com.youtubeplayer.VideoQualityOption
+import com.youtubeplayer.YouTubeControlsOverlay
+import com.youtubeplayer.YouTubeFullscreenEffect
+import com.youtubeplayer.YouTubeFullscreenSwipeHintOverlay
+import com.youtubeplayer.YouTubeGestureOverlay
+import com.youtubeplayer.YouTubePlayerColors
+import com.youtubeplayer.YouTubePlayerConfig
+import com.youtubeplayer.YouTubePlayerDefaults
+import com.youtubeplayer.YouTubePlayerState
+import com.youtubeplayer.YouTubeSettingsBottomSheet
+import com.youtubeplayer.YouTubeVideoItem
+import com.youtubeplayer.computeFullscreenSwipeVisuals
+import com.youtubeplayer.rememberYouTubePlayerState
 import kotlinx.coroutines.launch
 
 /**
@@ -52,7 +70,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun YouTubeVideoSurface(
+fun VideoSurface(
     exoPlayer: ExoPlayer,
     modifier: Modifier = Modifier,
     resizeMode: Int = AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -94,17 +112,18 @@ fun YouTubeVideoSurface(
 }
 
 /**
- * Primary [YouTubeVideoPlayer] API for full inversion of control with an externally built [ExoPlayer].
+ * Core reusable [VideoPlayer] component used by both [com.youtubeplayer.screen.SingleVideoPlayerScreen]
+ * and [com.youtubeplayer.screen.MultipleVideoPlayerScreen], as well as standalone integrations.
  *
  * Supports:
  * - External [ExoPlayer] ownership (custom `OkHttpDataSource.Factory` auth, DRM, codecs, PiP, MediaSession)
- * - Composable slot APIs: [topBarActions], [bottomBarActions], and [videoOverlay]
+ * - Composable slot APIs: [topBarActions], [bottomBarActions], [videoOverlay], and [posterContent]
  * - Controlled [isFullscreen], [onToggleFullscreen], [onBack], [currentIndex], [queueSize], [onPrevious], [onNext]
  * - Configurable [YouTubePlayerConfig] gestures (`seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`)
  * - Configurable [YouTubePlayerColors] theming
  */
 @Composable
-fun YouTubeVideoPlayer(
+fun VideoPlayer(
     exoPlayer: ExoPlayer,
     title: String? = null,
     modifier: Modifier = Modifier,
@@ -297,7 +316,7 @@ fun YouTubeVideoPlayer(
             if (videoSurfaceOverride != null) {
                 videoSurfaceOverride(Modifier.fillMaxSize())
             } else {
-                YouTubeVideoSurface(
+                VideoSurface(
                     exoPlayer = exoPlayer,
                     modifier = Modifier.fillMaxSize(),
                     useTextureView = config.useTextureView,
@@ -375,10 +394,10 @@ fun YouTubeVideoPlayer(
 }
 
 /**
- * State-driven convenience overload delegating to the primary [ExoPlayer]-backed [YouTubeVideoPlayer].
+ * State-driven convenience overload delegating to the primary [ExoPlayer]-backed [VideoPlayer].
  */
 @Composable
-fun YouTubeVideoPlayer(
+fun VideoPlayer(
     state: YouTubePlayerState,
     modifier: Modifier = Modifier,
     title: String? = null,
@@ -404,7 +423,7 @@ fun YouTubeVideoPlayer(
     posterContent: (@Composable (Modifier) -> Unit)? = null,
     videoSurfaceOverride: (@Composable (Modifier) -> Unit)? = null,
 ) {
-    YouTubeVideoPlayer(
+    VideoPlayer(
         exoPlayer = state.exoPlayer,
         title = title,
         modifier = modifier,
@@ -437,11 +456,11 @@ fun YouTubeVideoPlayer(
 }
 
 /**
- * Convenience overload for simple single-video use cases, with optional custom [dataSourceFactory]
+ * Convenience overload for simple single-video component embedding, with optional custom [dataSourceFactory]
  * (e.g., `OkHttpDataSource.Factory` for authenticated streams).
  */
 @Composable
-fun YouTubeVideoPlayer(
+fun VideoPlayer(
     videoUrl: String,
     title: String? = null,
     modifier: Modifier = Modifier
@@ -479,7 +498,7 @@ fun YouTubeVideoPlayer(
         dataSourceFactory = dataSourceFactory,
     )
 
-    YouTubeVideoPlayer(
+    VideoPlayer(
         exoPlayer = state.exoPlayer,
         title = title,
         modifier = modifier,

@@ -41,9 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.exoplayer.ExoPlayer
+import com.youtubeplayer.component.VideoPlayer
+import com.youtubeplayer.screen.MultipleVideoPlayerScreen
+import com.youtubeplayer.screen.SingleVideoPlayerScreen
 
 /**
- * Primary API sample: host app injects its own [ExoPlayer], custom [YouTubePlayerColors],
+ * Primary [VideoPlayer] component sample: host app injects its own [ExoPlayer], custom [YouTubePlayerColors],
  * controlled fullscreen/queue callbacks, and custom Composable slots ([topBarActions],
  * [bottomBarActions], and [videoOverlay]).
  */
@@ -68,7 +71,7 @@ fun ExternalExoPlayerSample(
         ),
     )
 
-    YouTubeVideoPlayer(
+    VideoPlayer(
         exoPlayer = exoPlayer,
         title = "Custom Authenticated Stream",
         modifier = modifier
@@ -144,22 +147,18 @@ fun ExternalExoPlayerSample(
 }
 
 /**
- * Convenience overload sample: drops a 16:9 YouTube-style video player into any Compose layout.
+ * Single-video screen sample using [SingleVideoPlayerScreen].
  */
 @Composable
 fun SimpleInlineYouTubePlayerSample(
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize().statusBarsPadding()) {
-        YouTubeVideoPlayer(
-            videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-            title = "Big Buck Bunny",
-            subtitle = "Blender Foundation",
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f),
-        )
-    }
+    SingleVideoPlayerScreen(
+        videoUrl = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+        title = "Big Buck Bunny",
+        subtitle = "Blender Foundation",
+        modifier = modifier,
+    )
 }
 
 /**
@@ -358,7 +357,7 @@ fun YouTubePlaylistShortsSample(
         )
     }
 
-    YouTubePlaylistPlayerScreen(
+    MultipleVideoPlayerScreen(
         playlist = playlist,
         playlistTitle = "Blender Open Movies",
         fullscreenOrientation = FullscreenOrientation.UNSPECIFIED,

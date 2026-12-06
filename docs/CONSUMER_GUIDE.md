@@ -14,9 +14,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.youtubeplayer.YouTubePlayerCache
 import com.youtubeplayer.YouTubePlayerConfig
-import com.youtubeplayer.YouTubePlaylistPlayerScreen
-import com.youtubeplayer.YouTubeShortsPager
 import com.youtubeplayer.rememberYouTubePlayerState
+import com.youtubeplayer.screen.MultipleVideoPlayerScreen
+import com.youtubeplayer.screen.SingleVideoPlayerScreen
+import com.youtubeplayer.screen.YouTubeShortsPager
 import okhttp3.OkHttpClient
 
 // 1. Reuse a SINGLETON OkHttpClient so HTTP Keep-Alive reuses open TCP sockets to your server
@@ -49,7 +50,7 @@ val exoPlayer = ExoPlayer.Builder(appContext)
 
 ### Pass `prefetchCacheDataSourceFactory` into Playlist / Shorts Screens
 
-When using an external `ExoPlayer`, pass `cachedFactory` into `YouTubePlaylistPlayerScreen` or `YouTubeShortsPager` so the library automatically prefetches the next (`+1`, `+2`) and previous (`-1`) videos in the background while the user watches the current video:
+When using an external `ExoPlayer`, pass `cachedFactory` into `MultipleVideoPlayerScreen` or `YouTubeShortsPager` so the library automatically prefetches the next (`+1`, `+2`) and previous (`-1`) videos in the background while the user watches the current video:
 
 ```kotlin
 val config = YouTubePlayerConfig(
@@ -64,7 +65,7 @@ val playerState = rememberYouTubePlayerState(
     config = config,
 )
 
-YouTubePlaylistPlayerScreen(
+MultipleVideoPlayerScreen(
     playlist = playlistItems,
     playerState = playerState,
     prefetchCacheDataSourceFactory = cachedFactory,
@@ -130,11 +131,11 @@ YouTube feels instantaneous on swipe because the incoming page already displays 
        thumbnailUri = video.posterUrl, // HTTP/HTTPS, content://, or file://
    )
    ```
-   If your LAN server requires auth headers for thumbnails, pass `thumbnailHeaders = mapOf("Authorization" to "Bearer ...")` to `YouTubePlaylistPlayerScreen` or `YouTubeShortsPager`.
+   If your LAN server requires auth headers for thumbnails, pass `thumbnailHeaders = mapOf("Authorization" to "Bearer ...")` to `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, or `YouTubeShortsPager`.
 
 2. **Supply your own image loader (`thumbnailContent` — recommended if you already use Coil / Glide):**
    ```kotlin
-   YouTubePlaylistPlayerScreen(
+   MultipleVideoPlayerScreen(
        playlist = playlistItems,
        playerState = playerState,
        prefetchCacheDataSourceFactory = cachedFactory,
@@ -169,8 +170,8 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
     android:exported="true" />
 ```
 
-- **Playlist Player Mode (`YouTubePlaylistPlayerScreen`):** Defaults to `FullscreenOrientation.UNSPECIFIED`, keeping fullscreen on the **exact current mobile orientation** without forcing rotation. Pass `FullscreenOrientation.LANDSCAPE` or `FullscreenOrientation.PORTRAIT` if you want to lock orientation explicitly.
-- **Standalone Player (`YouTubeVideoPlayer`):** Defaults to `FullscreenOrientation.LANDSCAPE`; override via `fullscreenOrientation`.
+- **Screen Experiences (`SingleVideoPlayerScreen` & `MultipleVideoPlayerScreen`):** Default to `FullscreenOrientation.UNSPECIFIED`, keeping fullscreen on the **exact current mobile orientation** without forcing rotation. Pass `FullscreenOrientation.LANDSCAPE` or `FullscreenOrientation.PORTRAIT` if you want to lock orientation explicitly.
+- **Standalone Core Component (`component.VideoPlayer`):** Defaults to `FullscreenOrientation.LANDSCAPE`; override via `fullscreenOrientation`.
 
 ---
 

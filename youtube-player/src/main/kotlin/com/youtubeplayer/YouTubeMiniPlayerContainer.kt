@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.youtubeplayer.component.VideoPlayer
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -483,7 +484,7 @@ fun YouTubeMiniPlayerContainer(
                     if (videoContent != null) {
                         videoContent(videoModifier, isExpandedInteractive)
                     } else {
-                        YouTubeVideoPlayer(
+                        VideoPlayer(
                             state = playerState,
                             modifier = videoModifier,
                             colors = colors,

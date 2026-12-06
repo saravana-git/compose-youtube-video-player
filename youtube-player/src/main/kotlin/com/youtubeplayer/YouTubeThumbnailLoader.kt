@@ -31,7 +31,8 @@ import java.net.URL
  *    is not provided, so swiping between raw MP4 videos still previews the real opening frame.
  *
  * Host apps already using Coil/Glide with custom auth can alternatively pass a `thumbnailContent`
- * composable slot directly to [YouTubePlaylistPlayerScreen] or [YouTubeShortsPager].
+ * composable slot directly to [com.youtubeplayer.screen.SingleVideoPlayerScreen],
+ * [com.youtubeplayer.screen.MultipleVideoPlayerScreen], or [com.youtubeplayer.screen.YouTubeShortsPager].
  */
 object YouTubeThumbnailCache {
 

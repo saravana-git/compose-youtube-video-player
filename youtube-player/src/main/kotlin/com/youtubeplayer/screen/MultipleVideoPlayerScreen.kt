@@ -1,4 +1,4 @@
-package com.youtubeplayer
+package com.youtubeplayer.screen
 
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -68,6 +68,20 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import com.youtubeplayer.CaptionTrackOption
+import com.youtubeplayer.FullscreenOrientation
+import com.youtubeplayer.VideoQualityOption
+import com.youtubeplayer.YouTubeFullscreenEffect
+import com.youtubeplayer.YouTubePlayerCache
+import com.youtubeplayer.YouTubePlayerColors
+import com.youtubeplayer.YouTubePlayerConfig
+import com.youtubeplayer.YouTubePlayerDefaults
+import com.youtubeplayer.YouTubePlayerState
+import com.youtubeplayer.YouTubeThumbnailCache
+import com.youtubeplayer.YouTubeVideoItem
+import com.youtubeplayer.component.VideoPlayer
+import com.youtubeplayer.rememberYouTubePlayerState
+import com.youtubeplayer.rememberYouTubeThumbnail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -75,15 +89,16 @@ import kotlinx.coroutines.launch
 /**
  * Multi-video playlist player screen mimicking YouTube's Watch Playlist + YouTube Shorts fullscreen experience:
  *
- * - **Portrait mode:** Shows the 16:9 [YouTubeVideoPlayer] pinned at the top and the scrollable current
+ * - **Portrait mode:** Shows the 16:9 [VideoPlayer] pinned at the top and the scrollable current
  *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
- * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) so users can
- *   swipe **up** for the next video and **down** for the previous video while seeing the real thumbnail
- *   poster of the next/previous video seamlessly come alive into playback (no jarring instant spinner).
+ * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([YouTubeShortsPager]) backed by
+ *   [VideoPlayer] so users can swipe **up** for the next video and **down** for the previous video while
+ *   seeing the real thumbnail poster of the next/previous video seamlessly come alive into playback
+ *   (no jarring instant spinner).
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun YouTubePlaylistPlayerScreen(
+fun MultipleVideoPlayerScreen(
     playlist: List<YouTubeVideoItem>,
     modifier: Modifier = Modifier,
     playlistTitle: String = "Current Playlist",
@@ -153,7 +168,7 @@ fun YouTubePlaylistPlayerScreen(
             videoSurfaceOverride = videoSurfaceOverride,
         )
     } else {
-        YouTubePortraitPlaylistLayout(
+        PortraitPlaylistLayout(
             items = items,
             playlistTitle = playlistTitle,
             playerState = playerState,
@@ -352,7 +367,7 @@ internal fun YouTubeShortsPager(
 
             if (isActivePlayerPage) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    YouTubeVideoPlayer(
+                    VideoPlayer(
                         exoPlayer = playerState.exoPlayer,
                         title = item.title,
                         subtitle = item.subtitle,
@@ -540,7 +555,7 @@ private fun FullscreenShortsPosterCover(
 }
 
 @Composable
-private fun YouTubePortraitPlaylistLayout(
+private fun PortraitPlaylistLayout(
     items: List<YouTubeVideoItem>,
     playlistTitle: String,
     playerState: YouTubePlayerState,
@@ -572,7 +587,7 @@ private fun YouTubePortraitPlaylistLayout(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        YouTubeVideoPlayer(
+        VideoPlayer(
             state = playerState,
             modifier = Modifier
                 .fillMaxWidth()
