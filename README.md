@@ -197,6 +197,42 @@ YouTubeShortsPager(
 )
 ```
 
+### 5. YouTube Home-Style Video List Screen — `com.youtubeplayer.screen.VideoListScreen`
+
+```kotlin
+import com.youtubeplayer.VideoListConfig
+import com.youtubeplayer.VideoListItem
+import com.youtubeplayer.screen.VideoListScreen
+
+VideoListScreen(
+    items = videoListItems, // VideoListItem(id, title, subtitle, thumbnailUri = "*.jpg", previewUri = "*.mp4", durationLabel)
+    onItemClick = { item -> /* Open SingleVideoPlayerScreen or MultipleVideoPlayerScreen */ },
+    config = VideoListConfig(
+        autoPlayPreview = true,
+        previewStartDelayMs = 350L,
+        enableLongPressPreview = true,
+        pinHeader = false, // Toolbar stays pinned; headerSlot scrolls with list by default
+        columns = 1,       // 1 = YouTube Home feed, 2+ = multi-column grid
+    ),
+    previewDataSourceFactory = okHttpDataSourceFactory, // Optional auth / custom OkHttp for MP4 previews
+    isRefreshing = isRefreshing,
+    onRefresh = { viewModel.refresh() },
+    isLoadingMore = isLoadingMore,
+    hasMore = hasMore,
+    onLoadMore = { viewModel.loadNextPage() },
+    titleSlot = { Text("Home") },
+    fixedMenuSlot = { /* Fixed toolbar action buttons */ },
+    overflowMenuSlot = { dismiss -> /* DropdownMenuItem entries */ },
+    headerSlot = { /* Search bar, filter chips, sort controls */ },
+    thumbnailTopStartOverlay = { item, isPreviewPlaying -> /* Top-left badge */ },
+    thumbnailTopEndOverlay = { item, isPreviewPlaying -> /* Top-right badge */ },
+    thumbnailBottomStartOverlay = { item, isPreviewPlaying -> /* Bottom-left badge */ },
+    thumbnailBottomEndOverlay = { item, isPreviewPlaying -> /* Bottom-right badge (defaults to durationLabel) */ },
+    itemBottomSlot = { item -> /* Custom metadata row below thumbnail frame */ },
+    bottomOverlaySlot = { /* Floating video count pill / action bar */ },
+)
+```
+
 ## Consumer Performance Checklist
 
 For the best swipe and startup experience (especially with external `ExoPlayer` instances or local-network MP4 servers), see the full **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)**:
@@ -212,15 +248,19 @@ For the best swipe and startup experience (especially with external `ExoPlayer` 
 | Module / File | Responsibility |
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
+| `screen/VideoListScreen.kt` | YouTube Home-style video list/grid screen with toolbar/header/bottom/corner slots, pagination, pull-to-refresh & smooth single-preview engine |
 | `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `components.VideoPlayer` with portrait header, details slot & fullscreen |
 | `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `YouTubeShortsPager` built on `components.VideoPlayer` |
 | `components/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
+| `components/VideoPreviewPlayer.kt` | Single-instance muted `ExoPlayer` preview controller & center-focused candidate selector for smooth scrolling |
+| `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, zero-flicker preview crossfade, 4 corner overlays & bottom slot |
 | `components/YouTubeControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
 | `components/YouTubeSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
 | `components/YouTubeGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
 | `components/YouTubeSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
 | `components/YouTubeFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
 | `components/YouTubeMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
+| `VideoListModels.kt` | `VideoListItem` & `VideoListConfig` dedicated to `VideoListScreen` |
 | `YouTubePlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `YouTubeThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
 | `YouTubePlayerColors.kt` | `YouTubePlayerColors` & `YouTubePlayerDefaults.colors(...)` theme tokens |

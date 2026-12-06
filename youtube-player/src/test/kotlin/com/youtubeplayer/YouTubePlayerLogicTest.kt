@@ -194,5 +194,84 @@ class YouTubePlayerLogicTest {
             mediaUri = "https://example.com/b.mp4",
         )
         assertEquals("frame:https://example.com/b.mp4", YouTubeThumbnailCache.cacheKey(withoutThumb))
+
+        val listItemWithStaticThumb = VideoListItem(
+            id = "3",
+            title = "C",
+            thumbnailUri = "https://example.com/c.jpg",
+            previewUri = "https://example.com/c_preview.mp4",
+        )
+        assertEquals("https://example.com/c.jpg", YouTubeThumbnailCache.cacheKey(listItemWithStaticThumb))
+
+        val listItemPreviewOnly = VideoListItem(
+            id = "4",
+            title = "D",
+            previewUri = "https://example.com/d_preview.mp4",
+        )
+        assertEquals("frame:https://example.com/d_preview.mp4", YouTubeThumbnailCache.cacheKey(listItemPreviewOnly))
+    }
+
+    @Test
+    fun videoListPreviewSelection_prefersCenteredPreviewableItemAndSkipsStaticItems() {
+        val candidates = listOf(
+            com.youtubeplayer.components.PreviewCandidate(itemId = "top_clipped", hasPreview = true, topPx = -300, bottomPx = 100),
+            com.youtubeplayer.components.PreviewCandidate(itemId = "center_static", hasPreview = false, topPx = 120, bottomPx = 520),
+            com.youtubeplayer.components.PreviewCandidate(itemId = "center_preview", hasPreview = true, topPx = 540, bottomPx = 940),
+            com.youtubeplayer.components.PreviewCandidate(itemId = "bottom_preview", hasPreview = true, topPx = 960, bottomPx = 1360),
+        )
+        val selected = com.youtubeplayer.components.selectFocusedPreviewItemId(
+            candidates = candidates,
+            viewportStartPx = 0,
+            viewportEndPx = 1200,
+        )
+        assertEquals("center_preview", selected)
+
+        val staticOnly = listOf(
+            com.youtubeplayer.components.PreviewCandidate(itemId = "a", hasPreview = false, topPx = 0, bottomPx = 400),
+        )
+        assertEquals(
+            null,
+            com.youtubeplayer.components.selectFocusedPreviewItemId(staticOnly, viewportStartPx = 0, viewportEndPx = 1000),
+        )
+    }
+
+    @Test
+    fun videoListPagination_triggersAtThresholdOnlyWhenMoreAvailable() {
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadMore(
+                lastVisibleVideoIndex = 10,
+                totalVideoCount = 50,
+                threshold = 6,
+                hasMore = true,
+                isLoadingMore = false,
+            ),
+        )
+        assertTrue(
+            com.youtubeplayer.components.shouldTriggerLoadMore(
+                lastVisibleVideoIndex = 44,
+                totalVideoCount = 50,
+                threshold = 6,
+                hasMore = true,
+                isLoadingMore = false,
+            ),
+        )
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadMore(
+                lastVisibleVideoIndex = 49,
+                totalVideoCount = 50,
+                threshold = 6,
+                hasMore = true,
+                isLoadingMore = true,
+            ),
+        )
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadMore(
+                lastVisibleVideoIndex = 49,
+                totalVideoCount = 50,
+                threshold = 6,
+                hasMore = false,
+                isLoadingMore = false,
+            ),
+        )
     }
 }

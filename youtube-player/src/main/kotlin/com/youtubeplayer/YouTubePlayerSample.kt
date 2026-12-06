@@ -20,11 +20,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +50,7 @@ import com.youtubeplayer.components.YouTubeMiniPlayerContainer
 import com.youtubeplayer.components.rememberYouTubeMiniPlayerState
 import com.youtubeplayer.screen.MultipleVideoPlayerScreen
 import com.youtubeplayer.screen.SingleVideoPlayerScreen
+import com.youtubeplayer.screen.VideoListScreen
 
 /**
  * Primary [VideoPlayer] component sample: host app injects its own [ExoPlayer], custom [YouTubePlayerColors],
@@ -365,5 +369,130 @@ fun YouTubePlaylistShortsSample(
         playlistTitle = "Blender Open Movies",
         fullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
         modifier = modifier,
+    )
+}
+
+/**
+ * YouTube Home-style [VideoListScreen] sample showcasing:
+ * - Pinned toolbar with title, fixed actions, and overflow menu slots
+ * - Scrollable search bar [headerSlot]
+ * - Static thumbnail + smooth single-instance muted MP4 previews (auto-play + long-press)
+ * - Four thumbnail corner overlay slots & custom bottom item slot
+ * - Floating bottom video-count pill overlay
+ */
+@Composable
+fun VideoListScreenSample(
+    onOpenVideo: (VideoListItem) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    var searchQuery by remember { mutableStateOf("") }
+    var columns by remember { mutableIntStateOf(1) }
+
+    val allVideos = remember {
+        listOf(
+            VideoListItem(
+                id = "bbb",
+                title = "Big Buck Bunny (Open Movie)",
+                subtitle = "Blender Foundation • 1.2M views",
+                previewUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
+                durationLabel = "9:56",
+            ),
+            VideoListItem(
+                id = "elephants",
+                title = "Elephants Dream",
+                subtitle = "Blender Open Movie • 840K views",
+                previewUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
+                durationLabel = "10:53",
+            ),
+            VideoListItem(
+                id = "sintel",
+                title = "Sintel — Fantasy Short Film",
+                subtitle = "Blender Studio • 2.4M views",
+                previewUri = "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
+                durationLabel = "14:48",
+            ),
+        )
+    }
+
+    val filteredVideos = remember(allVideos, searchQuery) {
+        if (searchQuery.isBlank()) allVideos
+        else allVideos.filter { it.title.contains(searchQuery, ignoreCase = true) }
+    }
+
+    VideoListScreen(
+        items = filteredVideos,
+        onItemClick = onOpenVideo,
+        modifier = modifier,
+        config = VideoListConfig(
+            autoPlayPreview = true,
+            previewStartDelayMs = 350L,
+            enableLongPressPreview = true,
+            pinHeader = false,
+            columns = columns,
+        ),
+        titleSlot = {
+            Text(
+                text = "Home",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
+        fixedMenuSlot = {
+            IconButton(onClick = { /* Cast action */ }) {
+                Icon(Icons.Rounded.Cast, contentDescription = "Cast")
+            }
+        },
+        overflowMenuSlot = { dismiss ->
+            DropdownMenuItem(
+                text = { Text(if (columns == 1) "Switch to 2-column grid" else "Switch to feed view") },
+                onClick = {
+                    columns = if (columns == 1) 2 else 1
+                    dismiss()
+                },
+            )
+        },
+        headerSlot = {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Search videos…") },
+                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        },
+        thumbnailTopStartOverlay = { _, isPreviewPlaying ->
+            if (isPreviewPlaying) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = "PREVIEW",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+        },
+        bottomOverlaySlot = {
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
+                tonalElevation = 4.dp,
+            ) {
+                Text(
+                    text = "${filteredVideos.size} videos",
+                    color = MaterialTheme.colorScheme.inverseOnSurface,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
+        },
     )
 }

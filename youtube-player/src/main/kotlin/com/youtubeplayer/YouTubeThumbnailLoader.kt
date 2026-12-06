@@ -47,13 +47,33 @@ object YouTubeThumbnailCache {
     }
 
     internal fun cacheKey(item: YouTubeVideoItem): String {
-        return item.thumbnailUri?.takeIf { it.isNotBlank() } ?: "frame:${item.mediaUri}"
+        return cacheKey(thumbnailUri = item.thumbnailUri, fallbackMediaUri = item.mediaUri)
     }
 
-    fun getCached(item: YouTubeVideoItem): ImageBitmap? = memoryCache.get(cacheKey(item))
+    internal fun cacheKey(item: VideoListItem): String {
+        return cacheKey(thumbnailUri = item.thumbnailUri, fallbackMediaUri = item.previewUri)
+    }
+
+    internal fun cacheKey(thumbnailUri: String?, fallbackMediaUri: String?): String {
+        return thumbnailUri?.takeIf { it.isNotBlank() }
+            ?: fallbackMediaUri?.takeIf { it.isNotBlank() }?.let { "frame:$it" }
+            ?: ""
+    }
+
+    fun getCached(item: YouTubeVideoItem): ImageBitmap? =
+        cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
+
+    fun getCached(item: VideoListItem): ImageBitmap? =
+        cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
 
     fun putCached(item: YouTubeVideoItem, bitmap: ImageBitmap) {
-        memoryCache.put(cacheKey(item), bitmap)
+        val key = cacheKey(item)
+        if (key.isNotEmpty()) memoryCache.put(key, bitmap)
+    }
+
+    fun putCached(item: VideoListItem, bitmap: ImageBitmap) {
+        val key = cacheKey(item)
+        if (key.isNotEmpty()) memoryCache.put(key, bitmap)
     }
 
     fun clear() {
@@ -68,15 +88,51 @@ object YouTubeThumbnailCache {
         item: YouTubeVideoItem,
         headers: Map<String, String> = emptyMap(),
         extractVideoFrameFallback: Boolean = true,
+    ): ImageBitmap? = loadThumbnail(
+        context = context,
+        thumbnailUri = item.thumbnailUri,
+        fallbackMediaUri = item.mediaUri,
+        headers = headers,
+        extractVideoFrameFallback = extractVideoFrameFallback,
+    )
+
+    /**
+     * Loads and caches a thumbnail for a [VideoListItem] on [Dispatchers.IO].
+     */
+    suspend fun loadThumbnail(
+        context: Context,
+        item: VideoListItem,
+        headers: Map<String, String> = emptyMap(),
+        extractVideoFrameFallback: Boolean = true,
+    ): ImageBitmap? = loadThumbnail(
+        context = context,
+        thumbnailUri = item.thumbnailUri,
+        fallbackMediaUri = item.previewUri,
+        headers = headers,
+        extractVideoFrameFallback = extractVideoFrameFallback,
+    )
+
+    /**
+     * Loads and caches a thumbnail image from [thumbnailUri] (or extracts frame 0 from
+     * [fallbackMediaUri] when [extractVideoFrameFallback] is enabled).
+     */
+    suspend fun loadThumbnail(
+        context: Context,
+        thumbnailUri: String?,
+        fallbackMediaUri: String? = null,
+        headers: Map<String, String> = emptyMap(),
+        extractVideoFrameFallback: Boolean = true,
     ): ImageBitmap? {
-        val key = cacheKey(item)
+        val key = cacheKey(thumbnailUri = thumbnailUri, fallbackMediaUri = fallbackMediaUri)
+        if (key.isEmpty()) return null
         memoryCache.get(key)?.let { return it }
 
         return withContext(Dispatchers.IO) {
             currentCoroutineContext().ensureActive()
             val bitmap: Bitmap? = when {
-                !item.thumbnailUri.isNullOrBlank() -> decodeImageUri(context, item.thumbnailUri, headers)
-                extractVideoFrameFallback -> extractFirstVideoFrame(context, item.mediaUri, headers)
+                !thumbnailUri.isNullOrBlank() -> decodeImageUri(context, thumbnailUri, headers)
+                extractVideoFrameFallback && !fallbackMediaUri.isNullOrBlank() ->
+                    extractFirstVideoFrame(context, fallbackMediaUri, headers)
                 else -> null
             }
             bitmap?.asImageBitmap()?.also { imageBitmap ->
@@ -255,6 +311,37 @@ internal fun rememberYouTubeThumbnail(
 
     LaunchedEffect(key, headers, extractVideoFrameFallback) {
         if (bitmap == null) {
+            bitmap = YouTubeThumbnailCache.loadThumbnail(
+                context = context.applicationContext,
+                item = item,
+                headers = headers,
+                extractVideoFrameFallback = extractVideoFrameFallback,
+            )
+        }
+    }
+
+    return bitmap
+}
+
+/**
+ * Remembers and asynchronously loads a cached [ImageBitmap] thumbnail for a [VideoListItem]
+ * (preferring [VideoListItem.thumbnailUri], falling back to frame-0 extraction of
+ * [VideoListItem.previewUri] when [extractVideoFrameFallback] is enabled).
+ */
+@Composable
+internal fun rememberVideoListThumbnail(
+    item: VideoListItem,
+    headers: Map<String, String> = emptyMap(),
+    extractVideoFrameFallback: Boolean = true,
+): ImageBitmap? {
+    val context = LocalContext.current
+    val key = remember(item.thumbnailUri, item.previewUri) { YouTubeThumbnailCache.cacheKey(item) }
+    var bitmap by remember(key) {
+        mutableStateOf(if (key.isNotEmpty()) YouTubeThumbnailCache.getCached(item) else null)
+    }
+
+    LaunchedEffect(key, headers, extractVideoFrameFallback) {
+        if (key.isNotEmpty() && bitmap == null) {
             bitmap = YouTubeThumbnailCache.loadThumbnail(
                 context = context.applicationContext,
                 item = item,
