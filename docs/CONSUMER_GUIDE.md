@@ -1,6 +1,8 @@
 # Consumer Integration & Performance Best Practices Guide
 
-This guide explains how host Android apps (such as LAN media browsers, authenticated streaming apps, or playlist/Shorts feeds) should configure `ExoPlayer`, caching, networking, and Compose integration to get **instant (< 300ms), zero-flicker video playback and swiping** with `compose-youtube-video-player`.
+This guide explains how host Android apps (such as LAN media browsers, authenticated streaming apps, or playlist/Shorts feeds) should configure `ExoPlayer`, caching, networking, and Compose integration to get **instant (< 300ms), zero-flicker video playback, smooth list previews, and seamless swiping** with `compose-youtube-video-player`.
+
+> **Upgrading from `1.0.0-alpha7`?** See the **[Migration Guide (`1.0.0-alpha7` → `1.0.0-alpha8`)](MIGRATION_ALPHA7_TO_ALPHA8.md)** for all package and rename updates (`VideoPlayer`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoListScreen`, and `components/`).
 
 ---
 
@@ -157,7 +159,72 @@ YouTube feels instantaneous on swipe because the incoming page already displays 
 
 ---
 
-## 5. Activity Manifest & Orientation Configuration
+## 5. YouTube Home-Style Video List Screen (`VideoListScreen`)
+
+Use `com.youtubeplayer.screen.VideoListScreen` for large video feeds or grids with static thumbnails (`.jpg`/`.png`/`.webp`) and/or small `.mp4` previews:
+
+```kotlin
+import com.youtubeplayer.VideoListConfig
+import com.youtubeplayer.VideoListItem
+import com.youtubeplayer.screen.VideoListScreen
+
+VideoListScreen(
+    items = items,
+    onItemClick = { item ->
+        // Navigate to SingleVideoPlayerScreen or MultipleVideoPlayerScreen
+    },
+    config = VideoListConfig(
+        autoPlayPreview = true,         // Auto-play single centered item after scroll settles
+        previewStartDelayMs = 350L,     // Configurable delay after fling stops
+        enableLongPressPreview = true,  // Long-pressing any card triggers its preview immediately
+        mutePreview = true,
+        loopPreview = true,
+        enablePreviewCaching = true,    // Reuses shared 150 MB SimpleCache for instant replay
+        previewBufferForPlaybackMs = 200,
+        pinHeader = false,              // Toolbar stays pinned; headerSlot scrolls with the list
+        columns = 1,                    // 1 = YouTube Home feed, 2+ = grid
+        paginationThreshold = 6,
+    ),
+    // Pass your authenticated OkHttpDataSource.Factory so LAN MP4 previews reuse your auth & sockets
+    previewDataSourceFactory = upstreamFactory,
+    thumbnailHeaders = mapOf("Authorization" to "Bearer $token"),
+    // Or supply your own Coil/Glide loader for static thumbnails:
+    thumbnailContent = { item, modifier ->
+        AsyncImage(
+            model = item.thumbnailUri,
+            contentDescription = item.title,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    },
+    isRefreshing = uiState.isRefreshing,
+    onRefresh = { viewModel.refresh() },
+    isLoadingMore = uiState.isLoadingMore,
+    hasMore = uiState.hasMore,
+    onLoadMore = { viewModel.loadNextPage() },
+    titleSlot = { Text("Home") },
+    fixedMenuSlot = { /* Cast / Notifications / Filter IconButtons */ },
+    overflowMenuSlot = { dismiss ->
+        DropdownMenuItem(text = { Text("Settings") }, onClick = { dismiss() })
+    },
+    headerSlot = { /* Search bar, filter chips, sort bar */ },
+    thumbnailTopStartOverlay = { item, isPreviewPlaying -> /* Top-left badge */ },
+    thumbnailTopEndOverlay = { item, isPreviewPlaying -> /* Top-right badge */ },
+    thumbnailBottomStartOverlay = { item, isPreviewPlaying -> /* Bottom-left badge */ },
+    thumbnailBottomEndOverlay = { item, isPreviewPlaying -> /* Defaults to durationLabel if null */ },
+    itemBottomSlot = { item -> /* Custom metadata row below thumbnail frame */ },
+    bottomOverlaySlot = { /* Floating video count pill / action bar */ },
+)
+```
+
+### Smooth Scrolling Performance Tips for `VideoListScreen`
+- **Provide both `thumbnailUri` and `previewUri` when possible:** The static image displays immediately at 60/120fps during flings, while the single shared muted `ExoPlayer` crossfades the MP4 preview in only after scrolling stops (or on long-press).
+- **Keep `previewUri` clips lightweight:** Short, low-bitrate faststart MP4 previews (`480p`–`720p`, `-movflags +faststart`) start in `< 150ms` and cache effortlessly in `YouTubePlayerCache`.
+- **Share your `OkHttpDataSource.Factory`:** Pass `previewDataSourceFactory` so authenticated LAN/API preview clips reuse open TCP connections and auth headers.
+
+---
+
+## 6. Activity Manifest & Orientation Configuration
 
 Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` so rotating the phone or entering fullscreen never destroys the `Activity` and reloads the video:
 
@@ -175,7 +242,17 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 
 ---
 
-## 6. DRM, Slots & Theming Tips
+## 7. Package & API Quick Reference
+
+| Package | Public APIs |
+| --- | --- |
+| `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `YouTubeShortsPager` |
+| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `rememberVideoPreviewController`, `YouTubeMiniPlayerContainer`, `YouTubeMiniPlayerState`, `MiniPlayerMode`, `rememberYouTubeMiniPlayerState`, `YouTubeControlsOverlay`, `YouTubeSeekBar`, `YouTubeMiniProgressBar`, `YouTubeGestureOverlay`, `YouTubeSettingsBottomSheet`, `YouTubeFullscreenEffect` |
+| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `YouTubeVideoItem`, `YouTubePlayerConfig`, `YouTubePlayerState`, `rememberYouTubePlayerState`, `YouTubePlayerColors`, `YouTubePlayerDefaults`, `YouTubePlayerCache`, `YouTubeThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+
+---
+
+## 8. DRM, Slots & Theming Tips
 
 - **Widevine / DRM Protected Streams:** `YouTubePlayerConfig.useTextureView` defaults to `true` for flicker-free `VerticalPager` swipes and rounded-corner exit animations. For DRM streams requiring a secure hardware surface, set `YouTubePlayerConfig(useTextureView = false)`.
 - **Custom Action Slots:** Use `topBarActions` (Cast, favorite, share icons next to CC & Settings), `bottomBarActions` (resolution/HDR badges), and `videoOverlay` (watermarks, toasts) instead of wrapping the player in overlapping `Box` gestures that might steal taps or swipes.
@@ -183,13 +260,14 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 
 ---
 
-## 7. Quick Troubleshooting Table
+## 9. Quick Troubleshooting Table
 
 | Symptom | Likely Cause | Fix |
 | --- | --- | --- |
 | 2–3s delay after swiping when using external `ExoPlayer` | Default Media3 `LoadControl` (`2500ms`) + no disk prefetch | Wire `createFastStartLoadControl(250..500)` + `createCachedDataSourceFactory` + `prefetchCacheDataSourceFactory` |
 | Delay only on specific MP4 files on LAN | MP4 `moov` atom is at end of file, or high bitrate (>15 Mbps) | Bump `prefetchBytesPerVideo` to `4 MB`+; remux with `-movflags +faststart` if possible |
 | Swiping feels jarring / static placeholder flashes | Missing video poster or instant spinner | Populate `YouTubeVideoItem.thumbnailUri` or pass `thumbnailContent` (Coil/Glide) with `ContentScale.Fit`; tune `loadingSpinnerDelayMs` (default `450ms`) |
+| `VideoListScreen` MP4 previews fail to load on LAN/auth server | Missing auth headers on preview `ExoPlayer` | Pass your authenticated `OkHttpDataSource.Factory` to `previewDataSourceFactory` (and `thumbnailHeaders` or `thumbnailContent` for static thumbnails) |
 | Video restarts from 0:00 when rotating phone | Missing `configChanges` in `AndroidManifest.xml` | Add `android:configChanges="orientation\|screenSize\|screenLayout\|smallestScreenSize"` |
 | Black video with audio on DRM stream | `TextureView` cannot render secure DRM surfaces | Set `YouTubePlayerConfig(useTextureView = false)` |
 | Player stops on background / PiP | `manageLifecycle = true` or internal player disposed | Own `ExoPlayer` in a `ViewModel` and use `rememberYouTubePlayerState(exoPlayer = exoPlayer)` (`manageLifecycle = false` by default) |

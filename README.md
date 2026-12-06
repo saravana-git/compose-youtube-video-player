@@ -87,16 +87,22 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
     android:exported="true" />
 ```
 
+## Documentation
+
+- **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, and package/API quick reference.
+- **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Complete symbol/package mapping, before/after snippets, and upgrade checklist.
+
 ## Features
 
+- **Three Ready-to-Use Screen Experiences (`com.youtubeplayer.screen`)**:
+  - `VideoListScreen`: YouTube Home-style video feed & configurable grid with static thumbnails (`.jpg`) + smooth single-instance muted MP4 previews (auto-play on scroll settle + instant long-press), pinned toolbar (`titleSlot`, `fixedMenuSlot`, `overflowMenuSlot`), scrollable/pinnable `headerSlot`, 4 thumbnail corner overlays, `itemBottomSlot`, floating `bottomOverlaySlot`, pull-to-refresh, and infinite pagination.
+  - `SingleVideoPlayerScreen`: Dedicated single-video watch screen built on `components.VideoPlayer` with seamless thumbnail poster shutter, portrait title/subtitle header, optional `detailsContent` slot, and fullscreen handling.
+  - `MultipleVideoPlayerScreen` & `YouTubeShortsPager`: Multi-video portrait playlist + full-bleed vertical Shorts swipe built on `components.VideoPlayer` with background neighbor pre-caching, real video thumbnail posters, and `450ms` delayed loading spinner.
+- **Modular Reusable Components (`com.youtubeplayer.components`)**: `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `YouTubeMiniPlayerContainer`, `YouTubeControlsOverlay`, `YouTubeSeekBar`, `YouTubeGestureOverlay`, `YouTubeSettingsBottomSheet`, and `YouTubeFullscreenEffect`.
 - **Inversion of Control (`exoPlayer: ExoPlayer`)**: Supply your own Media3 `ExoPlayer` (custom `OkHttpDataSource.Factory` auth headers, DRM, FFmpeg/AV1 codecs, PiP, MediaSession) — the library never destroys externally owned players.
-- **Simple Convenience Overload**: Drop in a single `videoUrl` with optional custom `DataSource.Factory` for quick integrations.
-- **Composable Slot APIs**: Inject custom UI via `topBarActions` (next to CC & settings), `bottomBarActions` (badges/buttons in bottom bar), and `videoOverlay` (watermarks, toasts, custom layers).
+- **Composable Slot APIs**: Inject custom UI via `topBarActions`, `bottomBarActions`, `videoOverlay`, `posterContent`, and `VideoListScreen` toolbar/header/corner/bottom slots.
 - **Reactive Telemetry & Controls (`YouTubePlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
-- **Configurable Theming (`YouTubePlayerColors`)**: Brand the accent red, buffered track, unplayed track, scrim background, and scrub preview pill via `YouTubePlayerDefaults.colors(...)`.
-- **Flexible Gestures (`YouTubePlayerConfig`)**: Tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `autoHideControlsTimeoutMs`, and `defaultSpeed`.
-- **Gapless YouTube Shorts & Playlist Screens**: `screen.SingleVideoPlayerScreen`, `screen.MultipleVideoPlayerScreen`, and `screen.YouTubeShortsPager` are built on top of the reusable `components.VideoPlayer` and support pre-buffered Media3 queues (`exoPlayer.setMediaSources(queue)`) for zero-spinner vertical swiping.
-- **Swipe-Down Mini-Player**: `components.YouTubeMiniPlayerContainer` collapses smoothly into a 64dp docked bottom bar with a single mounted `PlayerView` across expanded, dragging, mini, and fullscreen states.
+- **Configurable Theming (`YouTubePlayerColors`) & Gestures (`YouTubePlayerConfig`)**: Brand colors via `YouTubePlayerDefaults.colors(...)` and tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `loadingSpinnerDelayMs`, and `autoHideControlsTimeoutMs`.
 
 ## Quick Start
 
