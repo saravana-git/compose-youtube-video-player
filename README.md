@@ -6,8 +6,9 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ## Documentation
 
-- **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, and troubleshooting.
+- **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, GraphQL 25k fast scroll, and troubleshooting.
 - **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Complete symbol/package mapping, before/after snippets, and upgrade checklist.
+- **[V2.0 Roadmap](docs/ROADMAP_V2.md)** — Planned post-`1.0.0` enhancements (prepend anchor preservation, shimmer loading, watched progress bars, 2x long-press boost, PiP, Baseline Profiles).
 
 ## Screenshots
 
@@ -337,3 +338,4 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `src/test/.../VideoPlayerLogicTest.kt` | Unit tests for seek clamping, formatting, gestures, state transitions, prefetching, thumbnail caching, preview focus & pagination |
 | `docs/CONSUMER_GUIDE.md` | Consumer integration, caching, LAN MP4 & `VideoListScreen` performance best practices |
 | `docs/MIGRATION_ALPHA7_TO_ALPHA8.md` | Migration guide from `1.0.0-alpha7` to `1.0.0-alpha8` |
+| `docs/ROADMAP_V2.md` | Planned V2.0 improvements roadmap |
