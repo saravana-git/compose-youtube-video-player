@@ -78,6 +78,9 @@ fun VideoSurface(
             }
             playerView.apply {
                 useController = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 setKeepContentOnPlayerReset(false)
                 this.resizeMode = resizeMode
                 layoutParams = ViewGroup.LayoutParams(

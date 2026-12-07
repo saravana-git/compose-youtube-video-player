@@ -7,6 +7,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 ## Documentation
 
 - **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, GraphQL 25k fast scroll, and troubleshooting.
+- **[Migration Guide: `1.0.0-alpha8` → `1.0.0-alpha9`](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** — `bottomOverlaySlot(scrollInfo)`, GraphQL 25k fast scroll & `onJumpToIndex`, enter-always collapsible `headerSlot`, and keyboard/touch fixes.
 - **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Complete symbol/package mapping, before/after snippets, and upgrade checklist.
 - **[V2.0 Roadmap](docs/ROADMAP_V2.md)** — Planned post-`1.0.0` enhancements (prepend anchor preservation, shimmer loading, watched progress bars, 2x long-press boost, PiP, Baseline Profiles).
 
@@ -44,7 +45,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ### Via JitPack
 
-- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha8)
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha9)
 - **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
@@ -63,11 +64,11 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha8")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha9")
 }
 ```
 
-> Upgrading from `1.0.0-alpha7`? Follow the **[Migration Guide (`1.0.0-alpha7` → `1.0.0-alpha8`)](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** to update renamed screens and moved `components/` imports.
+> Upgrading from `1.0.0-alpha8`? See the **[Migration Guide (`1.0.0-alpha8` → `1.0.0-alpha9`)](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** for `bottomOverlaySlot(scrollInfo)`, GraphQL 25k fast scroll, and enter-always collapsible `headerSlot`. Upgrading from `1.0.0-alpha7`? Also see **[`1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)**.
 
 ### Build Binary Locally (Release AAR / MavenLocal)
 
@@ -98,7 +99,7 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
 ## Features
 
 - **Ready-to-Use Screen Experiences (`com.youtubeplayer.screen`)**:
-  - **`VideoListScreen`**: YouTube Home-style feed & configurable multi-column grid with static thumbnails (`.jpg`) + smooth single-instance muted MP4 previews (auto-play after configurable scroll-settle delay + instant long-press trigger), pinned toolbar (`titleSlot`, `fixedMenuSlot`, `overflowMenuSlot`), scrollable or pinnable `headerSlot`, 4 thumbnail corner overlays, `itemBottomSlot`, floating `bottomOverlaySlot`, pull-to-refresh, and infinite pagination.
+  - **`VideoListScreen`**: YouTube Home-style feed & configurable multi-column grid with static thumbnails (`.jpg`) + smooth single-instance muted MP4 previews (behind-the-grid `VideoSurface` for 100% native tap/scroll on playing previews, auto-play after configurable scroll-settle delay + instant long-press trigger), pinned toolbar (`titleSlot`, `fixedMenuSlot`, `overflowMenuSlot`), enter-always collapsible (or pinnable) `headerSlot`, 4 thumbnail corner overlays, `itemBottomSlot`, floating `bottomOverlaySlot(scrollInfo)`, 25k-item draggable `VideoListFastScrollbar` with GraphQL `onJumpToIndex`, pull-to-refresh, and bi-directional pagination.
   - **`SingleVideoPlayerScreen`**: Dedicated single-video watch screen built on `components.VideoPlayer` with seamless thumbnail poster shutter, portrait title/subtitle header, optional `detailsContent` slot, and fullscreen handling.
   - **`MultipleVideoPlayerScreen` & `VideoShortsPager`**: Multi-video portrait playlist + full-bleed vertical Shorts swipe built on `components.VideoPlayer` with background neighbor byte & thumbnail pre-caching, real video thumbnail posters, and a `450ms` delayed loading spinner.
 - **Modular Reusable Components (`com.youtubeplayer.components`)**: `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `VideoMiniPlayerContainer`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, and `VideoFullscreenEffect`.

@@ -62,7 +62,12 @@ data class VideoListConfig(
     val extractPreviewFrameFallback: Boolean = true,
     /** Number of items from the bottom at which `onLoadMore` triggers. */
     val paginationThreshold: Int = 6,
-    /** If false (default), `headerSlot` scrolls with the list while the toolbar stays pinned. */
+    /**
+     * If false (default), `headerSlot` uses enter-always collapsible behavior (scrolls up out of
+     * view when scrolling down the list, and immediately slides back down when scrolling up) while
+     * staying permanently mounted outside `LazyVerticalGrid` so search inputs retain focus.
+     * If true, `headerSlot` stays pinned directly below the toolbar.
+     */
     val pinHeader: Boolean = false,
     /** Number of columns (`1` = YouTube Home feed, `2+` = multi-column video grid). */
     val columns: Int = 1,

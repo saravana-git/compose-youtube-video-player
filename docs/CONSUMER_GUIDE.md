@@ -181,7 +181,7 @@ VideoListScreen(
         loopPreview = true,
         enablePreviewCaching = true,    // Reuses shared 150 MB SimpleCache for instant replay
         previewBufferForPlaybackMs = 200,
-        pinHeader = false,              // Toolbar stays pinned; headerSlot scrolls with the list
+        pinHeader = false,              // Enter-always collapsible headerSlot (hides on scroll up, reappears on scroll down)
         columns = 1,                    // 1 = YouTube Home feed, 2+ = grid
         paginationThreshold = 6,
     ),

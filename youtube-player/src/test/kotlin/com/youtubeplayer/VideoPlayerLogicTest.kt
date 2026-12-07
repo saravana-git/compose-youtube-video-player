@@ -394,4 +394,20 @@ class VideoPlayerLogicTest {
             ),
         )
     }
+
+    @Test
+    fun collapsibleHeaderOffset_hidesOnScrollUpAndReappearsOnScrollDown() {
+        val headerHeight = 160f
+        // Scrolling up (deltaY < 0) collapses header cleanly down to -headerHeight.
+        val halfHidden = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(0f, -80f, headerHeight)
+        assertEquals(-80f, halfHidden, 0.001f)
+        val fullyHidden = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(halfHidden, -200f, headerHeight)
+        assertEquals(-160f, fullyHidden, 0.001f)
+
+        // Scrolling down (deltaY > 0) brings header smoothly back up to 0f.
+        val partialReturn = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(fullyHidden, 60f, headerHeight)
+        assertEquals(-100f, partialReturn, 0.001f)
+        val fullyShown = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(partialReturn, 200f, headerHeight)
+        assertEquals(0f, fullyShown, 0.001f)
+    }
 }

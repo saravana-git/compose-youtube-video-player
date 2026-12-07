@@ -1,6 +1,9 @@
 package com.youtubeplayer.screen
 
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -8,6 +11,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -38,8 +43,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -50,12 +57,18 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -74,18 +87,35 @@ import com.youtubeplayer.components.rememberVideoPreviewController
 import com.youtubeplayer.components.selectFocusedPreviewItemId
 import com.youtubeplayer.components.shouldTriggerLoadMore
 import com.youtubeplayer.components.shouldTriggerLoadPrevious
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private const val KEY_HEADER_SLOT = "__video_list_header_slot__"
 private const val KEY_LOADING_PREVIOUS_HEADER = "__video_list_loading_previous_header__"
 private const val KEY_LOADING_MORE_FOOTER = "__video_list_loading_more_footer__"
-private const val CONTENT_TYPE_HEADER = "header"
+private const val KEY_EMPTY_STATE = "__video_list_empty_state__"
 private const val CONTENT_TYPE_VIDEO = "video"
 private const val CONTENT_TYPE_FOOTER = "footer"
+private const val CONTENT_TYPE_EMPTY = "empty"
+
+/**
+ * Computes the next vertical translation offset (`[-headerHeightPx..0f]`) for an enter-always
+ * collapsible header:
+ * - Scrolling up (`deltaYPx < 0`) slides the header up and out of view (`0f -> -headerHeightPx`).
+ * - Scrolling down (`deltaYPx > 0`) slides the header back down into view (`-headerHeightPx -> 0f`).
+ */
+internal fun computeCollapsibleHeaderOffset(
+    currentOffsetPx: Float,
+    deltaYPx: Float,
+    headerHeightPx: Float,
+): Float {
+    if (headerHeightPx <= 0f) return 0f
+    return (currentOffsetPx + deltaYPx).coerceIn(-headerHeightPx, 0f)
+}
 
 /**
  * YouTube Home-style video list / grid screen engineered for silky 60/120fps scrolling even across
@@ -107,8 +137,8 @@ private const val CONTENT_TYPE_FOOTER = "footer"
  *   [VideoListScrollInfo] with global indices (`currentVisibleItemIndex`, `firstVisibleItemIndex`,
  *   `lastVisibleItemIndex`, `totalItemCount`, `isScrolling`) so consumers can display `"item i of n"`.
  * - **Pinned Toolbar & Flexible Slots:** [titleSlot], optional [navigationIcon], [fixedMenuSlot],
- *   [overflowMenuSlot], scrollable or pinned [headerSlot], 4 thumbnail corner overlays,
- *   [itemBottomSlot], optional custom [thumbnailContent], pagination, and pull-to-refresh.
+ *   [overflowMenuSlot], enter-always collapsible (or pinned) [headerSlot], 4 thumbnail corner
+ *   overlays, [itemBottomSlot], optional custom [thumbnailContent], pagination, and pull-to-refresh.
  */
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
@@ -166,17 +196,107 @@ fun VideoListScreen(
     val columns = config.columns.coerceAtLeast(1)
     val safeIndexOffset = indexOffset.coerceAtLeast(0)
     val effectiveTotalCount = max(totalItemCount, safeIndexOffset + items.size)
-    val headerOffset = if (!config.pinHeader && headerSlot != null) 1 else 0
+    val isCollapsibleHeader = !config.pinHeader && headerSlot != null
     val loadingPreviousOffset = if (isLoadingPrevious && safeIndexOffset > 0) 1 else 0
-    val contentStartOffset = headerOffset + loadingPreviousOffset
+    val contentStartOffset = loadingPreviousOffset
+
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val scope = rememberCoroutineScope()
+
+    var collapsibleHeaderHeightPx by remember { mutableFloatStateOf(0f) }
+    var headerOffsetPx by remember { mutableFloatStateOf(0f) }
+    var headerSnapJob by remember { mutableStateOf<Job?>(null) }
+    val collapsibleHeaderHeightDp = if (isCollapsibleHeader && collapsibleHeaderHeightPx > 0f) {
+        with(density) { collapsibleHeaderHeightPx.toDp() }
+    } else {
+        0.dp
+    }
+
+    // Keep header cleanly visible when pinned or when list becomes empty.
+    LaunchedEffect(isCollapsibleHeader, items.isEmpty()) {
+        if (!isCollapsibleHeader || items.isEmpty()) {
+            headerSnapJob?.cancel()
+            headerOffsetPx = 0f
+        }
+    }
+
+    // Enter-always NestedScrollConnection (synchronous 1:1 finger tracking with zero frame lag):
+    // - Uses onPostScroll's consumed.y so non-scrollable lists (e.g. 1 search result) never hide
+    //   the header, while scrollable lists translate headerSlot 1:1 with the grid.
+    // - Scrolling up (consumed.y < 0, moving down the list) slides headerSlot up & out of view.
+    // - Scrolling down (consumed.y > 0, moving back toward top at any index) immediately slides
+    //   headerSlot back into view (and also handles overscroll at the top when partially hidden).
+    val headerNestedScrollConnection = remember(isCollapsibleHeader, gridState) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (isCollapsibleHeader && available.y != 0f) {
+                    headerSnapJob?.cancel()
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (!isCollapsibleHeader || collapsibleHeaderHeightPx <= 0f) return Offset.Zero
+                val deltaY = if (headerOffsetPx < 0f && available.y > 0f) {
+                    consumed.y + available.y
+                } else {
+                    consumed.y
+                }
+                if (deltaY != 0f) {
+                    headerOffsetPx = computeCollapsibleHeaderOffset(
+                        currentOffsetPx = headerOffsetPx,
+                        deltaYPx = deltaY,
+                        headerHeightPx = collapsibleHeaderHeightPx,
+                    )
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (!isCollapsibleHeader || collapsibleHeaderHeightPx <= 0f) return Velocity.Zero
+                val current = headerOffsetPx
+                if (current < 0f && current > -collapsibleHeaderHeightPx) {
+                    val atTop = gridState.firstVisibleItemIndex == 0 &&
+                        gridState.firstVisibleItemScrollOffset < collapsibleHeaderHeightPx
+                    val target = if (atTop || current > -collapsibleHeaderHeightPx / 2f) {
+                        0f
+                    } else {
+                        -collapsibleHeaderHeightPx
+                    }
+                    headerSnapJob?.cancel()
+                    headerSnapJob = scope.launch {
+                        animate(
+                            initialValue = current,
+                            targetValue = target,
+                            animationSpec = tween(durationMillis = 160),
+                        ) { value, _ ->
+                            headerOffsetPx = value
+                        }
+                    }
+                }
+                return Velocity.Zero
+            }
+        }
+    }
 
     val resolvedItemSpacing = itemSpacing ?: if (columns > 1) 12.dp else 8.dp
     val resolvedCornerRadius = thumbnailCornerRadius ?: if (columns > 1) 10.dp else 0.dp
-    val resolvedContentPadding = contentPadding ?: PaddingValues(
+    val baseContentPadding = contentPadding ?: PaddingValues(
         start = if (columns > 1) 12.dp else 0.dp,
         end = if (columns > 1) 12.dp else 0.dp,
-        top = if (columns > 1 && (config.pinHeader || headerSlot == null)) 12.dp else 0.dp,
+        top = if (columns > 1) 12.dp else 0.dp,
         bottom = if (bottomOverlaySlot != null) 84.dp else 16.dp,
+    )
+    val resolvedContentPadding = PaddingValues(
+        start = baseContentPadding.calculateStartPadding(layoutDirection),
+        top = baseContentPadding.calculateTopPadding() + collapsibleHeaderHeightDp,
+        end = baseContentPadding.calculateEndPadding(layoutDirection),
+        bottom = baseContentPadding.calculateBottomPadding(),
     )
 
     val latestItems by rememberUpdatedState(items)
@@ -415,52 +535,34 @@ fun VideoListScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clipToBounds()
-                    .onGloballyPositioned { coords ->
-                        if (coords.isAttached) {
-                            containerRootOffsetRef.value = coords.positionInRoot()
-                        }
-                    },
+                    .clipToBounds(),
             ) {
-                // LAYER 1 (BEHIND LazyVerticalGrid):
-                // Single persistent TextureView preview surface created ONCE on first preview and
-                // NEVER torn down mid-fling. Sitting BEHIND the grid guarantees 100% of taps,
-                // long-presses, scroll drags, pull-to-refresh, and corner overlay buttons hit
-                // the card & LazyVerticalGrid directly with zero AndroidView touch interception!
-                BehindGridVideoPreviewSurface(
-                    previewController = previewController,
-                    gridState = gridState,
-                    isFastScrolling = isFastScrolling,
-                    boundsProvider = { activeThumbnailBounds },
-                    cornerRadius = resolvedCornerRadius,
-                )
-
-                // LAYER 2 (ON TOP of preview surface):
-                // 100% pure Compose LazyVerticalGrid (zero AndroidViews inside rows).
-                val listContent: @Composable () -> Unit = {
-                    if (items.isEmpty() && !isRefreshing) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            if (!config.pinHeader && headerSlot != null) {
-                                headerSlot()
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (emptyContent != null) {
-                                    emptyContent()
-                                } else {
-                                    Text(
-                                        text = "No videos found",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                val viewportContent: @Composable () -> Unit = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(headerNestedScrollConnection)
+                            .onGloballyPositioned { coords ->
+                                if (coords.isAttached) {
+                                    containerRootOffsetRef.value = coords.positionInRoot()
                                 }
-                            }
-                        }
-                    } else {
+                            },
+                    ) {
+                        // LAYER 1 (BEHIND LazyVerticalGrid):
+                        // Single persistent TextureView preview surface created ONCE on first preview and
+                        // NEVER torn down mid-fling. Sitting BEHIND the grid guarantees 100% of taps,
+                        // long-presses, scroll drags, pull-to-refresh, and corner overlay buttons hit
+                        // the card & LazyVerticalGrid directly with zero AndroidView touch interception!
+                        BehindGridVideoPreviewSurface(
+                            previewController = previewController,
+                            gridState = gridState,
+                            isFastScrolling = isFastScrolling,
+                            boundsProvider = { activeThumbnailBounds },
+                            cornerRadius = resolvedCornerRadius,
+                        )
+
+                        // LAYER 2 (ON TOP of preview surface):
+                        // 100% pure Compose LazyVerticalGrid (zero AndroidViews inside rows).
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(columns),
                             state = gridState,
@@ -469,113 +571,151 @@ fun VideoListScreen(
                             verticalArrangement = Arrangement.spacedBy(resolvedItemSpacing),
                             horizontalArrangement = Arrangement.spacedBy(resolvedItemSpacing),
                         ) {
-                            if (!config.pinHeader && headerSlot != null) {
+                            if (items.isEmpty() && !isRefreshing) {
                                 item(
-                                    key = KEY_HEADER_SLOT,
+                                    key = KEY_EMPTY_STATE,
                                     span = { GridItemSpan(maxLineSpan) },
-                                    contentType = CONTENT_TYPE_HEADER,
-                                ) {
-                                    headerSlot()
-                                }
-                            }
-
-                            if (isLoadingPrevious && safeIndexOffset > 0) {
-                                item(
-                                    key = KEY_LOADING_PREVIOUS_HEADER,
-                                    span = { GridItemSpan(maxLineSpan) },
-                                    contentType = CONTENT_TYPE_FOOTER,
+                                    contentType = CONTENT_TYPE_EMPTY,
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 12.dp),
+                                            .padding(vertical = 72.dp, horizontal = 24.dp),
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(24.dp),
-                                            strokeWidth = 2.4.dp,
-                                        )
+                                        if (emptyContent != null) {
+                                            emptyContent()
+                                        } else {
+                                            Text(
+                                                text = "No videos found",
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
-                            }
+                            } else {
+                                if (isLoadingPrevious && safeIndexOffset > 0) {
+                                    item(
+                                        key = KEY_LOADING_PREVIOUS_HEADER,
+                                        span = { GridItemSpan(maxLineSpan) },
+                                        contentType = CONTENT_TYPE_FOOTER,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 12.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(24.dp),
+                                                strokeWidth = 2.4.dp,
+                                            )
+                                        }
+                                    }
+                                }
 
-                            items(
-                                items = items,
-                                key = { item -> item.id },
-                                contentType = { CONTENT_TYPE_VIDEO },
-                            ) { item ->
-                                VideoListItemCard(
-                                    item = item,
-                                    onClick = {
-                                        manualPreviewItemId = null
-                                        previewController.stopPreview()
-                                        onItemClick(item)
-                                    },
-                                    onLongClick = if (config.enableLongPressPreview || onItemLongClick != null) {
-                                        {
-                                            if (config.enableLongPressPreview && !item.previewUri.isNullOrBlank()) {
-                                                manualPreviewItemId = item.id
-                                                previewController.playPreview(item.id, item.previewUri)
+                                items(
+                                    items = items,
+                                    key = { item -> item.id },
+                                    contentType = { CONTENT_TYPE_VIDEO },
+                                ) { item ->
+                                    VideoListItemCard(
+                                        item = item,
+                                        onClick = {
+                                            manualPreviewItemId = null
+                                            previewController.stopPreview()
+                                            onItemClick(item)
+                                        },
+                                        onLongClick = if (config.enableLongPressPreview || onItemLongClick != null) {
+                                            {
+                                                if (config.enableLongPressPreview && !item.previewUri.isNullOrBlank()) {
+                                                    manualPreviewItemId = item.id
+                                                    previewController.playPreview(item.id, item.previewUri)
+                                                }
+                                                onItemLongClick?.invoke(item)
                                             }
-                                            onItemLongClick?.invoke(item)
-                                        }
-                                    } else {
-                                        null
-                                    },
-                                    previewController = previewController,
-                                    embedPreviewSurface = false,
-                                    isHostedPreviewReadyProvider = {
-                                        !gridState.isScrollInProgress &&
-                                            !isFastScrolling &&
-                                            !isRefreshing &&
-                                            confirmedBoundsSession == (item.id to previewController.playSessionId)
-                                    },
-                                    onActiveThumbnailBoundsChanged = { coords ->
-                                        val pos = coords.positionInRoot()
-                                        val origin = containerRootOffsetRef.value
-                                        val left = (pos.x - origin.x).roundToInt()
-                                        val top = (pos.y - origin.y).roundToInt()
-                                        val rect = IntRect(
-                                            left = left,
-                                            top = top,
-                                            right = left + coords.size.width,
-                                            bottom = top + coords.size.height,
-                                        )
-                                        if (rect.width > 0 && rect.height > 0) {
-                                            activeThumbnailBounds = rect
-                                            confirmedBoundsSession = item.id to previewController.playSessionId
-                                        }
-                                    },
-                                    thumbnailCornerRadius = resolvedCornerRadius,
-                                    thumbnailHeaders = thumbnailHeaders,
-                                    extractPreviewFrameFallback = config.extractPreviewFrameFallback,
-                                    thumbnailContent = thumbnailContent,
-                                    topStartOverlay = thumbnailTopStartOverlay,
-                                    topEndOverlay = thumbnailTopEndOverlay,
-                                    bottomStartOverlay = thumbnailBottomStartOverlay,
-                                    bottomEndOverlay = thumbnailBottomEndOverlay,
-                                    bottomContent = itemBottomSlot,
-                                )
-                            }
+                                        } else {
+                                            null
+                                        },
+                                        previewController = previewController,
+                                        embedPreviewSurface = false,
+                                        isHostedPreviewReadyProvider = {
+                                            !gridState.isScrollInProgress &&
+                                                !isFastScrolling &&
+                                                !isRefreshing &&
+                                                confirmedBoundsSession == (item.id to previewController.playSessionId)
+                                        },
+                                        onActiveThumbnailBoundsChanged = { coords ->
+                                            val pos = coords.positionInRoot()
+                                            val origin = containerRootOffsetRef.value
+                                            val left = (pos.x - origin.x).roundToInt()
+                                            val top = (pos.y - origin.y).roundToInt()
+                                            val rect = IntRect(
+                                                left = left,
+                                                top = top,
+                                                right = left + coords.size.width,
+                                                bottom = top + coords.size.height,
+                                            )
+                                            if (rect.width > 0 && rect.height > 0) {
+                                                activeThumbnailBounds = rect
+                                                confirmedBoundsSession = item.id to previewController.playSessionId
+                                            }
+                                        },
+                                        thumbnailCornerRadius = resolvedCornerRadius,
+                                        thumbnailHeaders = thumbnailHeaders,
+                                        extractPreviewFrameFallback = config.extractPreviewFrameFallback,
+                                        thumbnailContent = thumbnailContent,
+                                        topStartOverlay = thumbnailTopStartOverlay,
+                                        topEndOverlay = thumbnailTopEndOverlay,
+                                        bottomStartOverlay = thumbnailBottomStartOverlay,
+                                        bottomEndOverlay = thumbnailBottomEndOverlay,
+                                        bottomContent = itemBottomSlot,
+                                    )
+                                }
 
-                            if (isLoadingMore) {
-                                item(
-                                    key = KEY_LOADING_MORE_FOOTER,
-                                    span = { GridItemSpan(maxLineSpan) },
-                                    contentType = CONTENT_TYPE_FOOTER,
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 16.dp),
-                                        contentAlignment = Alignment.Center,
+                                if (isLoadingMore) {
+                                    item(
+                                        key = KEY_LOADING_MORE_FOOTER,
+                                        span = { GridItemSpan(maxLineSpan) },
+                                        contentType = CONTENT_TYPE_FOOTER,
                                     ) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(28.dp),
-                                            strokeWidth = 2.6.dp,
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 16.dp),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(28.dp),
+                                                strokeWidth = 2.6.dp,
+                                            )
+                                        }
                                     }
                                 }
+                            }
+                        }
+
+                        // LAYER 3: Collapsible "enter-always" headerSlot permanently mounted OUTSIDE
+                        // LazyVerticalGrid: scrolls up & disappears when scrolling down the list, and
+                        // immediately slides back down when scrolling up — while keeping any focused
+                        // search TextField permanently mounted so the keyboard never dismisses!
+                        if (!config.pinHeader && headerSlot != null) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(x = 0, y = headerOffsetPx.roundToInt()) }
+                                    .onSizeChanged { size ->
+                                        val h = size.height.toFloat()
+                                        if (h > 0f && h != collapsibleHeaderHeightPx) {
+                                            collapsibleHeaderHeightPx = h
+                                            headerOffsetPx = headerOffsetPx.coerceIn(-h, 0f)
+                                        }
+                                    }
+                                    .background(MaterialTheme.colorScheme.surface),
+                            ) {
+                                headerSlot()
                             }
                         }
                     }
@@ -587,20 +727,30 @@ fun VideoListScreen(
                         onRefresh = onRefresh,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        listContent()
+                        viewportContent()
                     }
                 } else {
-                    listContent()
+                    viewportContent()
                 }
 
-                // LAYER 3: Right-edge draggable fast scrollbar for large lists (e.g. 25,000+ items).
+                // LAYER 4: Right-edge draggable fast scrollbar for large lists (e.g. 25,000+ items).
                 val scrollbarTotal = if (onJumpToIndex != null) effectiveTotalCount else items.size
                 if (config.enableFastScrollbar && scrollbarTotal >= config.fastScrollbarMinItemCount) {
                     VideoListFastScrollbar(
                         gridState = gridState,
                         items = items,
                         contentStartOffset = contentStartOffset,
-                        onFastScrollingChanged = { dragging -> isFastScrolling = dragging },
+                        onFastScrollingChanged = { dragging ->
+                            isFastScrolling = dragging
+                            if (!dragging &&
+                                isCollapsibleHeader &&
+                                gridState.firstVisibleItemIndex == 0 &&
+                                gridState.firstVisibleItemScrollOffset == 0
+                            ) {
+                                headerSnapJob?.cancel()
+                                headerOffsetPx = 0f
+                            }
+                        },
                         totalItemCount = effectiveTotalCount,
                         indexOffset = safeIndexOffset,
                         onJumpToIndex = onJumpToIndex,
@@ -613,7 +763,7 @@ fun VideoListScreen(
                     )
                 }
 
-                // LAYER 4: Floating bottom overlay slot in its own isolated recomposition scope
+                // LAYER 5: Floating bottom overlay slot in its own isolated recomposition scope
                 // receiving live global VideoListScrollInfo (current/first/last visible index + total).
                 if (bottomOverlaySlot != null) {
                     VideoListBottomOverlay(
