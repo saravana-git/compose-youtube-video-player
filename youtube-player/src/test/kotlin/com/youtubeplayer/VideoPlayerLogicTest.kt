@@ -298,4 +298,48 @@ class VideoPlayerLogicTest {
         assertEquals(null, controller.mountedItemId)
         assertEquals(null, controller.activeItemId)
     }
+
+    @Test
+    fun fastScrollbar_mapsFractionsAccuratelyAcross25000Items() {
+        assertEquals(0f, com.youtubeplayer.components.computeScrollbarThumbFraction(0, 6, 25_000), 0.0001f)
+        assertEquals(1f, com.youtubeplayer.components.computeScrollbarThumbFraction(24_994, 6, 25_000), 0.0001f)
+        assertEquals(0.5f, com.youtubeplayer.components.computeScrollbarThumbFraction(12_497, 6, 25_000), 0.001f)
+
+        assertEquals(0, com.youtubeplayer.components.computeFastScrollTargetIndex(0f, 25_000))
+        assertEquals(12_500, com.youtubeplayer.components.computeFastScrollTargetIndex(0.5f, 25_000))
+        assertEquals(24_999, com.youtubeplayer.components.computeFastScrollTargetIndex(1f, 25_000))
+        assertEquals(0, com.youtubeplayer.components.computeFastScrollTargetIndex(-0.5f, 25_000))
+        assertEquals(24_999, com.youtubeplayer.components.computeFastScrollTargetIndex(1.5f, 25_000))
+    }
+
+    @Test
+    fun videoListScrollInfo_tracksFirstLastAndCenteredVisibleItemIndex() {
+        val info = com.youtubeplayer.components.computeVideoListScrollInfo(
+            visibleVideoIndices = listOf(10, 11, 12),
+            visibleTopsPx = listOf(-250, 150, 560),
+            visibleBottomsPx = listOf(140, 550, 960),
+            viewportStartPx = 0,
+            viewportEndPx = 900,
+            totalVideoCount = 25_000,
+            isScrolling = true,
+        )
+        assertEquals(10, info.firstVisibleItemIndex)
+        assertEquals(12, info.lastVisibleItemIndex)
+        assertEquals(11, info.currentVisibleItemIndex)
+        assertEquals(25_000, info.totalItemCount)
+        assertTrue(info.isScrolling)
+
+        val empty = com.youtubeplayer.components.computeVideoListScrollInfo(
+            visibleVideoIndices = emptyList(),
+            visibleTopsPx = emptyList(),
+            visibleBottomsPx = emptyList(),
+            viewportStartPx = 0,
+            viewportEndPx = 900,
+            totalVideoCount = 0,
+            isScrolling = false,
+        )
+        assertEquals(-1, empty.firstVisibleItemIndex)
+        assertEquals(-1, empty.currentVisibleItemIndex)
+        assertEquals(0, empty.totalItemCount)
+    }
 }

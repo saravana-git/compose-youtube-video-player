@@ -52,8 +52,8 @@ import com.youtubeplayer.rememberVideoListThumbnail
  *   frame-0 loader) that renders instantaneously during fast scrolling.
  * - Optional inline video preview layer when [embedPreviewSurface] is `true` (standalone use),
  *   or zero-`AndroidView` hosted preview mode when [embedPreviewSurface] is `false` (used by
- *   [com.youtubeplayer.screen.VideoListScreen]'s single persistent overlay so scrolling never
- *   creates or destroys an `AndroidView` / `TextureView`).
+ *   [com.youtubeplayer.screen.VideoListScreen]'s behind-the-grid persistent preview surface so
+ *   taps, long-presses, and scroll drags starting directly on the playing preview work 100% natively).
  * - Four corner overlay slots on the thumbnail frame: [topStartOverlay], [topEndOverlay],
  *   [bottomStartOverlay], and [bottomEndOverlay] (defaulting to the classic duration pill if null).
  * - Customizable [bottomContent] slot directly below the thumbnail frame.
@@ -70,6 +70,7 @@ fun VideoListItemCard(
     previewController: VideoPreviewController? = null,
     isPreviewActive: Boolean = false,
     embedPreviewSurface: Boolean = true,
+    isHostedPreviewReadyProvider: (() -> Boolean)? = null,
     onActiveThumbnailBoundsChanged: ((LayoutCoordinates) -> Unit)? = null,
     thumbnailCornerRadius: Dp = 0.dp,
     thumbnailHeaders: Map<String, String> = emptyMap(),
@@ -97,19 +98,28 @@ fun VideoListItemCard(
         }
     }
 
-    val isPreviewPlaying by remember(previewController, item.id, hasPreviewUri, isPreviewActive) {
+    val isPreviewPlaying by remember(
+        previewController,
+        item.id,
+        hasPreviewUri,
+        isPreviewActive,
+        embedPreviewSurface,
+        isHostedPreviewReadyProvider,
+    ) {
         derivedStateOf {
             hasPreviewUri && previewController != null &&
                 previewController.activeItemId == item.id &&
-                previewController.isFirstFrameRendered
+                previewController.isFirstFrameRendered &&
+                (embedPreviewSurface || (isHostedPreviewReadyProvider?.invoke() ?: true))
         }
     }
 
-    // Only animate inline poster alpha when embedding the preview inside this card.
-    val inlinePreviewAlphaState = animateFloatAsState(
-        targetValue = if (embedPreviewSurface && isPreviewPlaying) 1f else 0f,
+    // Fade the opaque poster out cleanly over 180ms once frame 0 renders to reveal the preview
+    // (either inline or directly behind the grid); snap back to 1f in 0ms on scroll-start.
+    val previewRevealAlphaState = animateFloatAsState(
+        targetValue = if (isPreviewPlaying) 1f else 0f,
         animationSpec = if (isPreviewPlaying) tween(durationMillis = 180) else snap(),
-        label = "videoPreviewAlpha",
+        label = "videoPreviewRevealAlpha",
     )
 
     Column(
@@ -126,8 +136,8 @@ fun VideoListItemCard(
             RoundedCornerShape(0.dp)
         }
 
-        // Only attach onGloballyPositioned to the single active card so scrolling 100s of cards
-        // triggers zero coordinate callbacks.
+        // Only attach onGloballyPositioned to the single active card so scrolling thousands of
+        // cards triggers zero coordinate callbacks.
         val boundsModifier = if (!embedPreviewSurface && isActiveTarget && onActiveThumbnailBoundsChanged != null) {
             Modifier.onGloballyPositioned { coords ->
                 if (coords.isAttached) {
@@ -138,16 +148,19 @@ fun VideoListItemCard(
             Modifier
         }
 
+        // In hosted mode (embedPreviewSurface == false), the thumbnail frame itself has a
+        // transparent background so fading out the poster reveals the behind-the-grid VideoSurface
+        // while keeping 100% of taps, long-presses, scroll drags, and corner overlays on top!
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(item.aspectRatio.coerceIn(0.5f, 2.5f))
                 .then(boundsModifier)
                 .clip(frameShape)
-                .background(Color.Black),
+                .then(if (embedPreviewSurface) Modifier.background(Color.Black) else Modifier),
         ) {
             // 1. Standalone inline preview surface (omitted inside VideoListScreen where a single
-            //    hoisted persistent VideoSurface eliminates all mid-fling AndroidView teardown).
+            //    behind-the-grid persistent VideoSurface eliminates all mid-fling AndroidView teardown).
             if (isSurfaceMounted && previewController != null) {
                 VideoSurface(
                     exoPlayer = previewController.exoPlayer,
@@ -157,16 +170,14 @@ fun VideoListItemCard(
                 )
             }
 
-            // 2. Static thumbnail poster layer.
-            val posterModifier = if (embedPreviewSurface) {
-                Modifier
+            // 2. Opaque static thumbnail poster layer (fades cleanly on GPU draw layer via
+            //    graphicsLayer to reveal the live video preview with zero recomposition).
+            Box(
+                modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = 1f - inlinePreviewAlphaState.value }
-            } else {
-                Modifier.fillMaxSize()
-            }
-
-            Box(modifier = posterModifier) {
+                    .graphicsLayer { alpha = 1f - previewRevealAlphaState.value }
+                    .background(Color.Black),
+            ) {
                 if (thumbnailContent != null) {
                     thumbnailContent(item, Modifier.fillMaxSize())
                 } else {
@@ -191,7 +202,7 @@ fun VideoListItemCard(
                 }
             }
 
-            // 3. Four corner overlay slots on the thumbnail frame.
+            // 3. Four corner overlay slots on the thumbnail frame (always on top & touchable).
             VideoThumbnailCornerOverlays(
                 item = item,
                 isPreviewPlaying = isPreviewPlaying,

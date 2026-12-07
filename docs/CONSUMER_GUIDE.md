@@ -213,12 +213,18 @@ VideoListScreen(
     thumbnailBottomStartOverlay = { item, isPreviewPlaying -> /* Bottom-left badge */ },
     thumbnailBottomEndOverlay = { item, isPreviewPlaying -> /* Defaults to durationLabel if null */ },
     itemBottomSlot = { item -> /* Custom metadata row below thumbnail frame */ },
-    bottomOverlaySlot = { /* Floating video count pill / action bar */ },
+    fastScrollbarLabel = { index, _ -> "${index + 1} / ${items.size}" },
+    bottomOverlaySlot = { scrollInfo ->
+        if (scrollInfo.currentVisibleItemIndex >= 0) {
+            Text("${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
+        }
+    },
 )
 ```
 
 ### Smooth Scrolling Performance Tips for `VideoListScreen`
-- **Provide both `thumbnailUri` and `previewUri` when possible:** The static image displays immediately at 60/120fps during flings, while the single shared muted `ExoPlayer` crossfades the MP4 preview in only after scrolling stops (or on long-press).
+- **Provide both `thumbnailUri` and `previewUri` when possible:** The static image displays immediately at 60/120fps during flings, while the single persistent `VideoSurface` sits **behind** the grid (so 100% of taps, long-presses, and scroll drags starting on the playing preview hit the card directly).
+- **Large catalogs (25,000+ videos):** `VideoListConfig.enableFastScrollbar = true` renders an interactive right-edge draggable fast scrollbar with O(1) `scrollToItem` jumping and a live floating bubble (`fastScrollbarLabel`).
 - **Keep `previewUri` clips lightweight:** Short, low-bitrate faststart MP4 previews (`480p`–`720p`, `-movflags +faststart`) start in `< 150ms` and cache effortlessly in `VideoPlayerCache`.
 - **Share your `OkHttpDataSource.Factory`:** Pass `previewDataSourceFactory` so authenticated LAN/API preview clips reuse open TCP connections and auth headers.
 
@@ -247,8 +253,8 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 | Package | Public APIs |
 | --- | --- |
 | `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
-| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
-| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
+| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoListScrollInfo`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
 
 ---
 

@@ -480,14 +480,19 @@ fun VideoListScreenSample(
                 }
             }
         },
-        bottomOverlaySlot = {
+        bottomOverlaySlot = { scrollInfo ->
+            val label = if (scrollInfo.currentVisibleItemIndex >= 0 && scrollInfo.totalItemCount > 0) {
+                "${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}"
+            } else {
+                "${scrollInfo.totalItemCount} videos"
+            }
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
                 tonalElevation = 4.dp,
             ) {
                 Text(
-                    text = "${filteredVideos.size} videos",
+                    text = label,
                     color = MaterialTheme.colorScheme.inverseOnSurface,
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),

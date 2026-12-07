@@ -22,6 +22,24 @@ data class VideoListItem(
 )
 
 /**
+ * Snapshot of the currently visible video range in [com.youtubeplayer.screen.VideoListScreen],
+ * supplied to `bottomOverlaySlot` so host apps can display indicators such as `"12 of 25,000"`.
+ */
+@Immutable
+data class VideoListScrollInfo(
+    /** 0-based index of the first visible video item (`-1` when the list is empty). */
+    val firstVisibleItemIndex: Int = -1,
+    /** 0-based index of the last visible video item (`-1` when the list is empty). */
+    val lastVisibleItemIndex: Int = -1,
+    /** 0-based index of the primary (most-centered) visible video item (`-1` when the list is empty). */
+    val currentVisibleItemIndex: Int = -1,
+    /** Total number of video items currently loaded in the list. */
+    val totalItemCount: Int = 0,
+    /** True while the user is scrolling, flinging, or dragging the fast scrollbar. */
+    val isScrolling: Boolean = false,
+)
+
+/**
  * Behavioural and layout configuration for [com.youtubeplayer.screen.VideoListScreen].
  */
 @Immutable
@@ -48,4 +66,8 @@ data class VideoListConfig(
     val pinHeader: Boolean = false,
     /** Number of columns (`1` = YouTube Home feed, `2+` = multi-column video grid). */
     val columns: Int = 1,
+    /** Enable the draggable right-edge fast scrollbar designed for very large lists (e.g. 25,000+ videos). */
+    val enableFastScrollbar: Boolean = true,
+    /** Minimum item count required before showing the fast scrollbar. */
+    val fastScrollbarMinItemCount: Int = 20,
 )

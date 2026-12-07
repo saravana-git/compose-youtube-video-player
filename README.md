@@ -111,8 +111,8 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
 | Package | Public APIs |
 | --- | --- |
 | `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
-| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
-| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
+| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoListScrollInfo`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
 
 ## Quick Start
 
@@ -130,8 +130,9 @@ VideoListScreen(
         autoPlayPreview = true,
         previewStartDelayMs = 350L,
         enableLongPressPreview = true,
-        pinHeader = false, // Toolbar stays pinned; headerSlot scrolls with list by default
-        columns = 1,       // 1 = YouTube Home feed, 2+ = multi-column grid
+        pinHeader = false,           // Toolbar stays pinned; headerSlot scrolls with list by default
+        columns = 1,                 // 1 = YouTube Home feed, 2+ = multi-column grid
+        enableFastScrollbar = true,  // Draggable right-edge fast scrollbar for 25,000+ items
     ),
     previewDataSourceFactory = okHttpDataSourceFactory, // Optional auth / custom OkHttp for MP4 previews
     thumbnailContent = { item, modifier ->
@@ -157,7 +158,13 @@ VideoListScreen(
     thumbnailBottomStartOverlay = { item, isPreviewPlaying -> /* Bottom-left badge */ },
     thumbnailBottomEndOverlay = { item, isPreviewPlaying -> /* Bottom-right badge (defaults to durationLabel) */ },
     itemBottomSlot = { item -> /* Custom metadata row below thumbnail frame */ },
-    bottomOverlaySlot = { /* Floating video count pill / action bar */ },
+    fastScrollbarLabel = { index, _ -> "${index + 1} / ${videoListItems.size}" },
+    bottomOverlaySlot = { scrollInfo ->
+        // Floating video position pill (e.g. "42 of 25000")
+        if (scrollInfo.currentVisibleItemIndex >= 0) {
+            Text("${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
+        }
+    },
 )
 ```
 
@@ -312,14 +319,15 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `VideoShortsPager` built on `components.VideoPlayer` |
 | `components/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
 | `components/VideoPreviewPlayer.kt` | Single-instance muted `ExoPlayer` preview controller & center-focused candidate selector for smooth scrolling |
-| `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, zero-flicker preview crossfade, 4 corner overlays & bottom slot |
+| `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, behind-grid preview window, 4 corner overlays & bottom slot |
+| `components/VideoListFastScrollbar.kt` | Interactive right-edge draggable fast scrollbar with floating bubble & O(1) jumping for 25,000+ item lists |
 | `components/VideoControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
 | `components/VideoSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
 | `components/VideoGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
 | `components/VideoSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
 | `components/VideoFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
 | `components/VideoMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
-| `VideoListModels.kt` | `VideoListItem` & `VideoListConfig` dedicated to `VideoListScreen` |
+| `VideoListModels.kt` | `VideoListItem`, `VideoListConfig` & `VideoListScrollInfo` dedicated to `VideoListScreen` |
 | `VideoPlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
 | `VideoThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
 | `VideoPlayerColors.kt` | `VideoPlayerColors` & `VideoPlayerDefaults.colors(...)` theme tokens |
