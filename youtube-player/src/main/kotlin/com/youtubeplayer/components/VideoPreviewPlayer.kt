@@ -105,6 +105,23 @@ internal fun shouldTriggerLoadMore(
 }
 
 /**
+ * Determines whether the upward pagination callback (`onLoadPrevious`) should fire when viewing
+ * a jumped GraphQL page window (`indexOffset > 0`).
+ */
+internal fun shouldTriggerLoadPrevious(
+    firstVisibleVideoIndex: Int,
+    indexOffset: Int,
+    threshold: Int,
+    isLoadingPrevious: Boolean,
+): Boolean {
+    if (indexOffset <= 0 || isLoadingPrevious || firstVisibleVideoIndex < 0) {
+        return false
+    }
+    val safeThreshold = threshold.coerceAtLeast(1)
+    return firstVisibleVideoIndex <= safeThreshold
+}
+
+/**
  * Single-instance, lightweight preview player controller shared across all items in
  * [com.youtubeplayer.screen.VideoListScreen].
  *

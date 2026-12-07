@@ -222,9 +222,40 @@ VideoListScreen(
 )
 ```
 
+### GraphQL 25,000-Item Fast Scroll & Bi-Directional Pagination
+
+For GraphQL servers returning `{ count, items }` by `page` / `per_page`, pass `totalItemCount`, `indexOffset`, `onJumpToIndex`, and `onLoadPrevious` so users can drag the fast scrollbar directly to item `18,000 / 25,000` with **only ONE GraphQL query fired on thumb release**:
+
+```kotlin
+VideoListScreen(
+    items = uiState.items,               // Currently loaded window (e.g. 50..150 items)
+    totalItemCount = uiState.totalCount, // GraphQL total count (e.g. 25_000)
+    indexOffset = uiState.indexOffset,   // 0-based global index of items[0] (e.g. 18_000 after a jump)
+    hasMore = uiState.indexOffset + uiState.items.size < uiState.totalCount,
+    isLoadingMore = uiState.isLoadingNext,
+    onLoadMore = { viewModel.loadNextPage() },
+    isLoadingPrevious = uiState.isLoadingPrev,
+    onLoadPrevious = { viewModel.loadPreviousPage() },
+    onJumpToIndex = { targetIndex ->
+        // Fired ONCE when the user releases the fast scrollbar outside the loaded window:
+        // page = (targetIndex / pageSize) + 1
+        // indexOffset = (page - 1) * pageSize
+        // Fetch that GraphQL page, replace items with it, and scroll gridState to (targetIndex - indexOffset)
+        viewModel.jumpToGlobalIndex(targetIndex)
+    },
+    bottomOverlaySlot = { scrollInfo ->
+        // Automatically displays global index: e.g. "18,042 of 25,000"
+        if (scrollInfo.currentVisibleItemIndex >= 0) {
+            Text("${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
+        }
+    },
+    ...
+)
+```
+
 ### Smooth Scrolling Performance Tips for `VideoListScreen`
 - **Provide both `thumbnailUri` and `previewUri` when possible:** The static image displays immediately at 60/120fps during flings, while the single persistent `VideoSurface` sits **behind** the grid (so 100% of taps, long-presses, and scroll drags starting on the playing preview hit the card directly).
-- **Large catalogs (25,000+ videos):** `VideoListConfig.enableFastScrollbar = true` renders an interactive right-edge draggable fast scrollbar with O(1) `scrollToItem` jumping and a live floating bubble (`fastScrollbarLabel`).
+- **Large catalogs (25,000+ videos):** `VideoListConfig.enableFastScrollbar = true` renders an interactive right-edge draggable fast scrollbar with O(1) `scrollToItem` jumping inside the loaded window, deferred single-query `onJumpToIndex` outside the loaded window, and a live floating bubble (`fastScrollbarLabel`).
 - **Keep `previewUri` clips lightweight:** Short, low-bitrate faststart MP4 previews (`480p`–`720p`, `-movflags +faststart`) start in `< 150ms` and cache effortlessly in `VideoPlayerCache`.
 - **Share your `OkHttpDataSource.Factory`:** Pass `previewDataSourceFactory` so authenticated LAN/API preview clips reuse open TCP connections and auth headers.
 

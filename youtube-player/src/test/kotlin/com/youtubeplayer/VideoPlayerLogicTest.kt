@@ -341,5 +341,57 @@ class VideoPlayerLogicTest {
         assertEquals(-1, empty.firstVisibleItemIndex)
         assertEquals(-1, empty.currentVisibleItemIndex)
         assertEquals(0, empty.totalItemCount)
+
+        // Jumped GraphQL page window (page 361 starting at global index 18_000 of 25_000).
+        val jumped = com.youtubeplayer.components.computeVideoListScrollInfo(
+            visibleVideoIndices = listOf(0, 1, 2),
+            visibleTopsPx = listOf(-250, 150, 560),
+            visibleBottomsPx = listOf(140, 550, 960),
+            viewportStartPx = 0,
+            viewportEndPx = 900,
+            totalVideoCount = 25_000,
+            isScrolling = false,
+            indexOffset = 18_000,
+        )
+        assertEquals(18_000, jumped.firstVisibleItemIndex)
+        assertEquals(18_001, jumped.currentVisibleItemIndex)
+        assertEquals(18_002, jumped.lastVisibleItemIndex)
+        assertEquals(25_000, jumped.totalItemCount)
+    }
+
+    @Test
+    fun videoListUpwardPagination_triggersOnlyWhenJumpedWindowNearTop() {
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+                firstVisibleVideoIndex = 0,
+                indexOffset = 0,
+                threshold = 6,
+                isLoadingPrevious = false,
+            ),
+        )
+        assertTrue(
+            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+                firstVisibleVideoIndex = 4,
+                indexOffset = 18_000,
+                threshold = 6,
+                isLoadingPrevious = false,
+            ),
+        )
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+                firstVisibleVideoIndex = 20,
+                indexOffset = 18_000,
+                threshold = 6,
+                isLoadingPrevious = false,
+            ),
+        )
+        assertFalse(
+            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+                firstVisibleVideoIndex = 2,
+                indexOffset = 18_000,
+                threshold = 6,
+                isLoadingPrevious = true,
+            ),
+        )
     }
 }

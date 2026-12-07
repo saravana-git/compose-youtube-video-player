@@ -73,12 +73,15 @@ import com.youtubeplayer.components.computeVideoListScrollInfo
 import com.youtubeplayer.components.rememberVideoPreviewController
 import com.youtubeplayer.components.selectFocusedPreviewItemId
 import com.youtubeplayer.components.shouldTriggerLoadMore
+import com.youtubeplayer.components.shouldTriggerLoadPrevious
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val KEY_HEADER_SLOT = "__video_list_header_slot__"
+private const val KEY_LOADING_PREVIOUS_HEADER = "__video_list_loading_previous_header__"
 private const val KEY_LOADING_MORE_FOOTER = "__video_list_loading_more_footer__"
 private const val CONTENT_TYPE_HEADER = "header"
 private const val CONTENT_TYPE_VIDEO = "video"
@@ -86,7 +89,7 @@ private const val CONTENT_TYPE_FOOTER = "footer"
 
 /**
  * YouTube Home-style video list / grid screen engineered for silky 60/120fps scrolling even across
- * 25,000+ item catalogs where every item has a video preview:
+ * 25,000+ item GraphQL catalogs where every item has a video preview:
  *
  * - **Zero `AndroidView`s inside `LazyVerticalGrid` + 100% Native Touch/Scroll on Active Previews:**
  *   One single persistent `TextureView` ([VideoSurface]) is mounted **behind** the `LazyVerticalGrid`
@@ -95,12 +98,14 @@ private const val CONTENT_TYPE_FOOTER = "footer"
  *   **100% of taps, long-presses, scroll drags, pull-to-refresh gestures, and corner overlay buttons
  *   hit the card and grid directly** with zero `AndroidView` touch interception and zero mid-fling
  *   `clearVideoSurface()` stalls.
- * - **O(1) Large-List Indexing & Draggable Fast Scrollbar:** No `HashMap` allocations on 25,000+
- *   item lists; includes a right-edge [VideoListFastScrollbar] with live position bubble and
- *   instant O(1) `scrollToItem` scrubbing.
+ * - **25,000-Item GraphQL Fast Scroll & Bi-Directional Pagination:** Pass your GraphQL `count` via
+ *   [totalItemCount], the 0-based start index of `items[0]` via [indexOffset], and [onJumpToIndex]
+ *   so scrubbing the right-edge [VideoListFastScrollbar] to item `18,000 / 25,000` fires ONE
+ *   GraphQL query on thumb release (with optional [onLoadPrevious] / [onLoadMore] for seamless
+ *   upward and downward scrolling around the jumped page).
  * - **Visible Scroll Info for Bottom Overlay:** [bottomOverlaySlot] receives a reactive
- *   [VideoListScrollInfo] (`currentVisibleItemIndex`, `firstVisibleItemIndex`, `lastVisibleItemIndex`,
- *   `totalItemCount`, `isScrolling`) so consumers can display `"item i of n"` effortlessly.
+ *   [VideoListScrollInfo] with global indices (`currentVisibleItemIndex`, `firstVisibleItemIndex`,
+ *   `lastVisibleItemIndex`, `totalItemCount`, `isScrolling`) so consumers can display `"item i of n"`.
  * - **Pinned Toolbar & Flexible Slots:** [titleSlot], optional [navigationIcon], [fixedMenuSlot],
  *   [overflowMenuSlot], scrollable or pinned [headerSlot], 4 thumbnail corner overlays,
  *   [itemBottomSlot], optional custom [thumbnailContent], pagination, and pull-to-refresh.
@@ -125,9 +130,14 @@ fun VideoListScreen(
     onItemLongClick: ((VideoListItem) -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
+    totalItemCount: Int = items.size,
+    indexOffset: Int = 0,
     isLoadingMore: Boolean = false,
     hasMore: Boolean = false,
     onLoadMore: (() -> Unit)? = null,
+    isLoadingPrevious: Boolean = false,
+    onLoadPrevious: (() -> Unit)? = null,
+    onJumpToIndex: ((targetIndex: Int) -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     titleSlot: @Composable () -> Unit = {
         Text(
@@ -146,7 +156,7 @@ fun VideoListScreen(
     thumbnailBottomStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
     thumbnailBottomEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
     itemBottomSlot: (@Composable (item: VideoListItem) -> Unit)? = null,
-    fastScrollbarLabel: ((index: Int, item: VideoListItem) -> String)? = null,
+    fastScrollbarLabel: ((index: Int, item: VideoListItem?) -> String)? = null,
     fastScrollbarThumbColor: Color? = null,
     fastScrollbarActiveThumbColor: Color? = null,
     contentPadding: PaddingValues? = null,
@@ -154,7 +164,12 @@ fun VideoListScreen(
     thumbnailCornerRadius: Dp? = null,
 ) {
     val columns = config.columns.coerceAtLeast(1)
+    val safeIndexOffset = indexOffset.coerceAtLeast(0)
+    val effectiveTotalCount = max(totalItemCount, safeIndexOffset + items.size)
     val headerOffset = if (!config.pinHeader && headerSlot != null) 1 else 0
+    val loadingPreviousOffset = if (isLoadingPrevious && safeIndexOffset > 0) 1 else 0
+    val contentStartOffset = headerOffset + loadingPreviousOffset
+
     val resolvedItemSpacing = itemSpacing ?: if (columns > 1) 12.dp else 8.dp
     val resolvedCornerRadius = thumbnailCornerRadius ?: if (columns > 1) 10.dp else 0.dp
     val resolvedContentPadding = contentPadding ?: PaddingValues(
@@ -165,7 +180,7 @@ fun VideoListScreen(
     )
 
     val latestItems by rememberUpdatedState(items)
-    val latestHeaderOffset by rememberUpdatedState(headerOffset)
+    val latestContentStartOffset by rememberUpdatedState(contentStartOffset)
 
     // Tracks a card explicitly triggered via long-press so it overrides auto-focus until scroll.
     var manualPreviewItemId by remember { mutableStateOf<String?>(null) }
@@ -231,7 +246,7 @@ fun VideoListScreen(
 
         snapshotFlow {
             val currentItems = latestItems
-            val offset = latestHeaderOffset
+            val offset = latestContentStartOffset
             if (gridState.isScrollInProgress || currentItems.isEmpty()) {
                 null
             } else {
@@ -294,8 +309,8 @@ fun VideoListScreen(
             }
     }
 
-    // 3. Infinite scroll pagination trigger (zero-allocation O(1) backward scan over visible items).
-    LaunchedEffect(gridState, items.size, headerOffset, hasMore, isLoadingMore, config.paginationThreshold, onLoadMore) {
+    // 3. Downward infinite scroll pagination trigger (zero-allocation O(1) backward scan).
+    LaunchedEffect(gridState, items.size, contentStartOffset, hasMore, isLoadingMore, config.paginationThreshold, onLoadMore) {
         val loadMore = onLoadMore ?: return@LaunchedEffect
         if (!hasMore || isLoadingMore || items.isEmpty()) return@LaunchedEffect
 
@@ -303,7 +318,7 @@ fun VideoListScreen(
             val visible = gridState.layoutInfo.visibleItemsInfo
             var lastVisibleVideoIdx = -1
             for (i in visible.lastIndex downTo 0) {
-                val videoIdx = visible[i].index - headerOffset
+                val videoIdx = visible[i].index - contentStartOffset
                 if (videoIdx in 0 until items.size) {
                     lastVisibleVideoIdx = videoIdx
                     break
@@ -320,6 +335,34 @@ fun VideoListScreen(
             .distinctUntilChanged()
             .collect { trigger ->
                 if (trigger) loadMore()
+            }
+    }
+
+    // 4. Upward pagination trigger for jumped GraphQL windows (`indexOffset > 0`).
+    LaunchedEffect(gridState, items.size, contentStartOffset, safeIndexOffset, isLoadingPrevious, config.paginationThreshold, onLoadPrevious) {
+        val loadPrev = onLoadPrevious ?: return@LaunchedEffect
+        if (safeIndexOffset <= 0 || isLoadingPrevious || items.isEmpty()) return@LaunchedEffect
+
+        snapshotFlow {
+            val visible = gridState.layoutInfo.visibleItemsInfo
+            var firstVisibleVideoIdx = -1
+            for (i in visible.indices) {
+                val videoIdx = visible[i].index - contentStartOffset
+                if (videoIdx in 0 until items.size) {
+                    firstVisibleVideoIdx = videoIdx
+                    break
+                }
+            }
+            shouldTriggerLoadPrevious(
+                firstVisibleVideoIndex = firstVisibleVideoIdx,
+                indexOffset = safeIndexOffset,
+                threshold = config.paginationThreshold,
+                isLoadingPrevious = isLoadingPrevious,
+            )
+        }
+            .distinctUntilChanged()
+            .collect { trigger ->
+                if (trigger) loadPrev()
             }
     }
 
@@ -436,6 +479,26 @@ fun VideoListScreen(
                                 }
                             }
 
+                            if (isLoadingPrevious && safeIndexOffset > 0) {
+                                item(
+                                    key = KEY_LOADING_PREVIOUS_HEADER,
+                                    span = { GridItemSpan(maxLineSpan) },
+                                    contentType = CONTENT_TYPE_FOOTER,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(24.dp),
+                                            strokeWidth = 2.4.dp,
+                                        )
+                                    }
+                                }
+                            }
+
                             items(
                                 items = items,
                                 key = { item -> item.id },
@@ -531,12 +594,16 @@ fun VideoListScreen(
                 }
 
                 // LAYER 3: Right-edge draggable fast scrollbar for large lists (e.g. 25,000+ items).
-                if (config.enableFastScrollbar && items.size >= config.fastScrollbarMinItemCount) {
+                val scrollbarTotal = if (onJumpToIndex != null) effectiveTotalCount else items.size
+                if (config.enableFastScrollbar && scrollbarTotal >= config.fastScrollbarMinItemCount) {
                     VideoListFastScrollbar(
                         gridState = gridState,
                         items = items,
-                        headerOffset = headerOffset,
+                        contentStartOffset = contentStartOffset,
                         onFastScrollingChanged = { dragging -> isFastScrolling = dragging },
+                        totalItemCount = effectiveTotalCount,
+                        indexOffset = safeIndexOffset,
+                        onJumpToIndex = onJumpToIndex,
                         thumbColor = fastScrollbarThumbColor
                             ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         activeThumbColor = fastScrollbarActiveThumbColor
@@ -547,12 +614,14 @@ fun VideoListScreen(
                 }
 
                 // LAYER 4: Floating bottom overlay slot in its own isolated recomposition scope
-                // receiving live VideoListScrollInfo (current/first/last visible index + total).
+                // receiving live global VideoListScrollInfo (current/first/last visible index + total).
                 if (bottomOverlaySlot != null) {
                     VideoListBottomOverlay(
                         gridState = gridState,
-                        totalItemCount = items.size,
-                        headerOffset = headerOffset,
+                        loadedItemCount = items.size,
+                        totalItemCount = effectiveTotalCount,
+                        indexOffset = safeIndexOffset,
+                        contentStartOffset = contentStartOffset,
                         isFastScrolling = isFastScrolling,
                         bottomOverlaySlot = bottomOverlaySlot,
                         modifier = Modifier
@@ -617,16 +686,18 @@ private fun BehindGridVideoPreviewSurface(
 @Composable
 private fun VideoListBottomOverlay(
     gridState: LazyGridState,
+    loadedItemCount: Int,
     totalItemCount: Int,
-    headerOffset: Int,
+    indexOffset: Int,
+    contentStartOffset: Int,
     isFastScrolling: Boolean,
     bottomOverlaySlot: @Composable BoxScope.(scrollInfo: VideoListScrollInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrollInfo by remember(gridState, totalItemCount, headerOffset, isFastScrolling) {
+    val scrollInfo by remember(gridState, loadedItemCount, totalItemCount, indexOffset, contentStartOffset, isFastScrolling) {
         derivedStateOf {
-            if (totalItemCount <= 0) {
-                VideoListScrollInfo(totalItemCount = 0, isScrolling = isFastScrolling)
+            if (loadedItemCount <= 0) {
+                VideoListScrollInfo(totalItemCount = totalItemCount, isScrolling = isFastScrolling)
             } else {
                 val layoutInfo = gridState.layoutInfo
                 val visible = layoutInfo.visibleItemsInfo
@@ -635,8 +706,8 @@ private fun VideoListBottomOverlay(
                 val bottoms = ArrayList<Int>(visible.size)
                 for (i in visible.indices) {
                     val info = visible[i]
-                    val videoIdx = info.index - headerOffset
-                    if (videoIdx in 0 until totalItemCount) {
+                    val videoIdx = info.index - contentStartOffset
+                    if (videoIdx in 0 until loadedItemCount) {
                         indices.add(videoIdx)
                         tops.add(info.offset.y)
                         bottoms.add(info.offset.y + info.size.height)
@@ -650,6 +721,7 @@ private fun VideoListBottomOverlay(
                     viewportEndPx = layoutInfo.viewportEndOffset,
                     totalVideoCount = totalItemCount,
                     isScrolling = gridState.isScrollInProgress || isFastScrolling,
+                    indexOffset = indexOffset,
                 )
             }
         }

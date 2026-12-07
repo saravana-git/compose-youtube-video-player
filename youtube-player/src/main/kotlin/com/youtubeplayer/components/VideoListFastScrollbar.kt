@@ -8,7 +8,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -79,7 +78,8 @@ internal fun computeFastScrollTargetIndex(
 }
 
 /**
- * Pure geometry helper computing [VideoListScrollInfo] from the currently visible video items.
+ * Pure geometry helper computing global [VideoListScrollInfo] from the currently visible
+ * local video items plus optional [indexOffset] (for jumped GraphQL page windows).
  */
 internal fun computeVideoListScrollInfo(
     visibleVideoIndices: List<Int>,
@@ -89,7 +89,9 @@ internal fun computeVideoListScrollInfo(
     viewportEndPx: Int,
     totalVideoCount: Int,
     isScrolling: Boolean,
+    indexOffset: Int = 0,
 ): VideoListScrollInfo {
+    val safeOffset = indexOffset.coerceAtLeast(0)
     if (totalVideoCount <= 0 || visibleVideoIndices.isEmpty()) {
         return VideoListScrollInfo(
             firstVisibleItemIndex = -1,
@@ -135,45 +137,61 @@ internal fun computeVideoListScrollInfo(
     }
 
     val resolvedCurrent = if (bestQualifiedIdx >= 0) bestQualifiedIdx else fallbackIdx
+    val resolvedTotal = max(totalVideoCount, safeOffset + lastIdx + 1)
     return VideoListScrollInfo(
-        firstVisibleItemIndex = if (firstIdx == Int.MAX_VALUE) -1 else firstIdx,
-        lastVisibleItemIndex = lastIdx,
-        currentVisibleItemIndex = resolvedCurrent,
-        totalItemCount = totalVideoCount,
+        firstVisibleItemIndex = if (firstIdx == Int.MAX_VALUE) -1 else safeOffset + firstIdx,
+        lastVisibleItemIndex = if (lastIdx < 0) -1 else safeOffset + lastIdx,
+        currentVisibleItemIndex = safeOffset + resolvedCurrent,
+        totalItemCount = resolvedTotal,
         isScrolling = isScrolling,
     )
 }
 
 /**
- * Interactive right-edge fast scrollbar designed for very large video catalogs (25,000+ items).
- *
- * Uses instant O(1) `gridState.scrollToItem(...)` jumps while dragging so scrubbing across
- * tens of thousands of rows remains 60/120fps with zero stutter, displays a floating position
- * bubble while dragging, and auto-hides cleanly when idle.
+ * Interactive right-edge fast scrollbar designed for very large video catalogs (25,000+ items),
+ * supporting both:
+ * 1. **In-memory / sequential lists (`onJumpToIndex == null`):** Scrubs instantaneously across
+ *    loaded [items] via O(1) `gridState.scrollToItem(...)` and triggers `onLoadMore` at the end.
+ * 2. **GraphQL / server-paginated catalogs (`onJumpToIndex != null`):** Scales across the full
+ *    [totalItemCount] (e.g. `25_000`). Dragging within the loaded window
+ *    `[indexOffset, indexOffset + items.size)` scrolls instantaneously at 120fps; dragging outside
+ *    the loaded window updates the live position bubble (`"18,000 / 25,000"`) with zero network
+ *    spam and fires [onJumpToIndex] ONCE on release so the ViewModel fetches the target GraphQL page.
  */
 @Composable
 fun VideoListFastScrollbar(
     gridState: LazyGridState,
     items: List<VideoListItem>,
-    headerOffset: Int,
+    contentStartOffset: Int,
     onFastScrollingChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    totalItemCount: Int = items.size,
+    indexOffset: Int = 0,
+    onJumpToIndex: ((targetIndex: Int) -> Unit)? = null,
     thumbColor: Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
     activeThumbColor: Color = MaterialTheme.colorScheme.primary,
-    bubbleLabelProvider: ((index: Int, item: VideoListItem) -> String)? = null,
+    bubbleLabelProvider: ((index: Int, item: VideoListItem?) -> String)? = null,
 ) {
-    val totalCount = items.size
-    if (totalCount <= 1) return
+    val safeOffset = indexOffset.coerceAtLeast(0)
+    val effectiveTotalCount = if (onJumpToIndex != null) {
+        max(totalItemCount, safeOffset + items.size)
+    } else {
+        items.size
+    }
+    if (effectiveTotalCount <= 1) return
 
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val latestItems by rememberUpdatedState(items)
-    val latestHeaderOffset by rememberUpdatedState(headerOffset)
+    val latestContentStartOffset by rememberUpdatedState(contentStartOffset)
+    val latestIndexOffset by rememberUpdatedState(safeOffset)
+    val latestEffectiveTotal by rememberUpdatedState(effectiveTotalCount)
+    val latestOnJumpToIndex by rememberUpdatedState(onJumpToIndex)
     val latestOnFastScrollingChanged by rememberUpdatedState(onFastScrollingChanged)
 
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
-    var dragTargetIndex by remember { mutableIntStateOf(0) }
+    var dragTargetGlobalIndex by remember { mutableIntStateOf(0) }
     var trackHeightPx by remember { mutableIntStateOf(0) }
     var isVisible by remember { mutableStateOf(false) }
 
@@ -181,26 +199,27 @@ fun VideoListFastScrollbar(
     val thumbHeightPx = with(density) { thumbHeightDp.toPx() }
     val verticalPaddingPx = with(density) { 8.dp.toPx() }
 
-    val listThumbFraction by remember(gridState, totalCount, headerOffset) {
+    val listThumbFraction by remember(gridState, items.size, effectiveTotalCount, contentStartOffset, safeOffset, onJumpToIndex != null) {
         derivedStateOf {
             val layoutInfo = gridState.layoutInfo
             val visible = layoutInfo.visibleItemsInfo
-            var firstVideoIdx = -1
+            var firstLocalVideoIdx = -1
             var visibleVideoCount = 0
             for (i in visible.indices) {
-                val videoIdx = visible[i].index - headerOffset
-                if (videoIdx in 0 until totalCount) {
-                    if (firstVideoIdx < 0) firstVideoIdx = videoIdx
+                val videoIdx = visible[i].index - contentStartOffset
+                if (videoIdx in 0 until items.size) {
+                    if (firstLocalVideoIdx < 0) firstLocalVideoIdx = videoIdx
                     visibleVideoCount++
                 }
             }
-            if (firstVideoIdx < 0) {
+            if (firstLocalVideoIdx < 0) {
                 0f
             } else {
+                val globalFirst = if (onJumpToIndex != null) safeOffset + firstLocalVideoIdx else firstLocalVideoIdx
                 computeScrollbarThumbFraction(
-                    firstVisibleVideoIndex = firstVideoIdx,
+                    firstVisibleVideoIndex = globalFirst,
                     visibleVideoCount = visibleVideoCount,
-                    totalVideoCount = totalCount,
+                    totalVideoCount = effectiveTotalCount,
                 )
             }
         }
@@ -241,15 +260,17 @@ fun VideoListFastScrollbar(
         contentAlignment = Alignment.TopEnd,
     ) {
         // Floating position bubble shown to the left of the thumb while dragging.
-        if (isDragging && latestItems.isNotEmpty()) {
-            val safeIdx = dragTargetIndex.coerceIn(0, latestItems.lastIndex)
-            val bubbleText = bubbleLabelProvider?.invoke(safeIdx, latestItems[safeIdx])
-                ?: "${safeIdx + 1} / ${latestItems.size}"
+        if (isDragging && latestEffectiveTotal > 0) {
+            val safeGlobalIdx = dragTargetGlobalIndex.coerceIn(0, latestEffectiveTotal - 1)
+            val localIdx = safeGlobalIdx - latestIndexOffset
+            val loadedItem = latestItems.getOrNull(localIdx)
+            val bubbleText = bubbleLabelProvider?.invoke(safeGlobalIdx, loadedItem)
+                ?: "${safeGlobalIdx + 1} / $latestEffectiveTotal"
 
             Row(
                 modifier = Modifier
                     .offset { IntOffset(x = 0, y = thumbTopOffsetPx) }
-                    .padding(end = 40.dp)
+                    .padding(end = 36.dp)
                     .height(thumbHeightDp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -285,25 +306,36 @@ fun VideoListFastScrollbar(
                         }
                         val trackH = size.height.toFloat()
                         val usable = (trackH - thumbHeightPx - verticalPaddingPx * 2f).coerceAtLeast(1f)
+                        var pendingExternalJumpIndex: Int? = null
 
-                        fun jumpToY(yPx: Float) {
+                        fun scrubToY(yPx: Float) {
                             val fraction = ((yPx - verticalPaddingPx - thumbHeightPx / 2f) / usable)
                                 .coerceIn(0f, 1f)
-                            val count = latestItems.size
-                            if (count <= 0) return
-                            val targetVideoIdx = computeFastScrollTargetIndex(fraction, count)
+                            val total = latestEffectiveTotal
+                            if (total <= 0) return
+                            val targetGlobalIdx = computeFastScrollTargetIndex(fraction, total)
                             dragFraction = fraction
-                            dragTargetIndex = targetVideoIdx
-                            val targetGridIdx = targetVideoIdx + latestHeaderOffset
-                            scope.launch {
-                                gridState.scrollToItem(targetGridIdx)
+                            dragTargetGlobalIndex = targetGlobalIdx
+
+                            val loadedStart = latestIndexOffset
+                            val loadedEndExclusive = loadedStart + latestItems.size
+                            if (targetGlobalIdx in loadedStart until loadedEndExclusive) {
+                                pendingExternalJumpIndex = null
+                                val targetGridIdx = (targetGlobalIdx - loadedStart) + latestContentStartOffset
+                                scope.launch {
+                                    gridState.scrollToItem(targetGridIdx)
+                                }
+                            } else if (latestOnJumpToIndex != null) {
+                                // Outside currently loaded GraphQL window: defer network query until
+                                // thumb release so scrubbing across 25,000 items fires ONE request.
+                                pendingExternalJumpIndex = targetGlobalIdx
                             }
                         }
 
                         isDragging = true
                         latestOnFastScrollingChanged(true)
                         down.consume()
-                        jumpToY(down.position.y)
+                        scrubToY(down.position.y)
 
                         while (true) {
                             val event = awaitPointerEvent()
@@ -314,11 +346,14 @@ fun VideoListFastScrollbar(
                                 break
                             }
                             change.consume()
-                            jumpToY(change.position.y)
+                            scrubToY(change.position.y)
                         }
 
                         isDragging = false
                         latestOnFastScrollingChanged(false)
+                        pendingExternalJumpIndex?.let { target ->
+                            latestOnJumpToIndex?.invoke(target)
+                        }
                     }
                 },
             contentAlignment = Alignment.TopEnd,
