@@ -244,14 +244,46 @@ VideoListScreen(
         viewModel.jumpToGlobalIndex(targetIndex)
     },
     bottomOverlaySlot = { scrollInfo ->
-        // Automatically displays global index: e.g. "18,042 of 25,000"
+        // Automatically displays active section + global index: e.g. "Dec 2025 • 18,042 of 25,000"
         if (scrollInfo.currentVisibleItemIndex >= 0) {
-            Text("${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
+            val sectionPrefix = scrollInfo.currentSection?.label?.let { "$it • " }.orEmpty()
+            Text("$sectionPrefix${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
         }
     },
     ...
 )
 ```
+
+### Photos / Contacts-Style Grouped Fast Scroll (Month/Year & A–Z)
+
+Pass `scrollSections` (`List<VideoListScrollSection>`) in the list's exact display order (Date Descending, Date Ascending, A–Z, or Z–A) to show right-edge landmark ticks (`2026 · 2025 · 2024` or `A · E · M · Z`), a floating section pill (`"Dec 2025"` / `"M"`), and haptic ticks on section boundaries:
+
+1. **With exact group counts (Google Photos / Immich style — recommended with batched `per_page: 0` GraphQL queries):**
+   Run one tiny aliased GraphQL query with `per_page: 0` (transferring zero video rows) using title regexes (`^[aA]`, `^[bB]`, ...) or month date ranges (`BETWEEN`) to populate `VideoListScrollSection.count`:
+   ```kotlin
+   val sections = listOf(
+       VideoListScrollSection(id = "2026-01", label = "Jan 2026", shortLabel = "2026", count = 12),
+       VideoListScrollSection(id = "2025-12", label = "Dec 2025", shortLabel = "2025", count = 480),
+       VideoListScrollSection(id = "2025-11", label = "Nov 2025", shortLabel = "2025", count = 95),
+       // ...
+   )
+
+   VideoListScreen(
+       items = uiState.items,
+       totalItemCount = uiState.totalCount,
+       indexOffset = uiState.indexOffset,
+       scrollSections = sections,
+       onJumpToSection = { target ->
+           // target.section.id == "2025-12", target.targetGlobalIndex == 245
+           viewModel.jumpToGlobalIndex(target.targetGlobalIndex ?: 0)
+       },
+       ...
+   )
+   ```
+   Adjacent identical `shortLabel` values (e.g. 12 months of `"2025"`) automatically collapse into a single `"2025"` year landmark at the start of 2025, while `Dec 2025` (480 items) gets proportionally more track height than `Jan 2026` (12 items). Prefer equal vertical slices for every group? Set `VideoListConfig(sectionDistribution = VideoListSectionDistribution.EQUAL)` — exact global indices are still computed automatically.
+
+2. **Without group counts (Contacts / unknown-size mode):**
+   Leave `count = null`, set `VideoListItem.sectionId` (or pass `itemSectionId = { ... }`), and handle `onJumpToSection` by querying GraphQL with a predicate (e.g. `title >= "M"` or `date <= "2025-12-31"`).
 
 ### Smooth Scrolling Performance Tips for `VideoListScreen`
 - **Provide both `thumbnailUri` and `previewUri` when possible:** The static image displays immediately at 60/120fps during flings, while the single persistent `VideoSurface` sits **behind** the grid (so 100% of taps, long-presses, and scroll drags starting on the playing preview hit the card directly).

@@ -19,11 +19,77 @@ data class VideoListItem(
     val previewUri: String? = null,
     val durationLabel: String = "",
     val aspectRatio: Float = 16f / 9f,
+    /**
+     * Optional logical section key matching [VideoListScrollSection.id] (e.g. `"2025-12"` or `"M"`).
+     * Enables smooth reverse thumb mapping and [VideoListScrollInfo.currentSection] tracking even
+     * when per-section counts are not supplied.
+     */
+    val sectionId: String? = null,
+)
+
+/**
+ * Describes a single logical group along [com.youtubeplayer.components.VideoListFastScrollbar]
+ * (e.g., `"Dec 2025"` for Photos-style date scrubbing or `"M"` for Contacts-style alphabetical scrubbing).
+ *
+ * Supply sections in the list's exact display order (Date Desc, Date Asc, A–Z, Z–A, etc.):
+ * - **Histogram mode (Google Photos / Immich / batched `per_page: 0` GraphQL counts):** Provide
+ *   [count] (and optionally [startIndex]) for exact proportional track weighting and exact global
+ *   [VideoListSectionJumpTarget.targetGlobalIndex] calculation.
+ * - **Unknown-size mode (Android Contacts / filter-only GraphQL):** Leave [count] as `null` for
+ *   equal vertical track bands and key-based section jumping.
+ */
+@Immutable
+data class VideoListScrollSection(
+    /** Stable unique key for the group (e.g. `"2025-12"`, `"M"`, `"#"`). */
+    val id: String,
+    /** Full label displayed in the floating fast-scroll bubble (e.g. `"Dec 2025"`, `"M"`). */
+    val label: String,
+    /**
+     * Optional compact landmark label shown along the right-edge scrollbar rail (e.g. `"2025"` or `"M"`).
+     * Adjacent identical [shortLabel] values (such as 12 months of `"2025"`) are automatically
+     * collapsed into a single year landmark tick.
+     */
+    val shortLabel: String? = null,
+    /** Optional exact item count in this section (used for proportional track sizing and global index mapping). */
+    val count: Int? = null,
+    /**
+     * Optional explicit 0-based global start index of this section. When omitted while [count] is
+     * provided, computed automatically as the cumulative prefix sum of preceding sections.
+     */
+    val startIndex: Int? = null,
+)
+
+/** Controls how [VideoListScrollSection] entries are distributed vertically along the fast-scrollbar track. */
+enum class VideoListSectionDistribution {
+    /** Uses [PROPORTIONAL] when sections supply counts/startIndex, otherwise [EQUAL]. */
+    AUTO,
+    /** Sizes each section's track band proportionally to its item [VideoListScrollSection.count]. */
+    PROPORTIONAL,
+    /** Gives every section an equal vertical band (still computes exact global index when counts exist). */
+    EQUAL,
+}
+
+/**
+ * Payload emitted once on fast-scrollbar release when jumping to a [VideoListScrollSection].
+ */
+@Immutable
+data class VideoListSectionJumpTarget(
+    /** The target section where the user released the fast-scrollbar thumb. */
+    val section: VideoListScrollSection,
+    /** 0-based index of [section] within the supplied `scrollSections` list. */
+    val sectionIndex: Int,
+    /**
+     * 0-based global item index when sections provide `count` / `startIndex`, or `null` when
+     * section sizes are unknown.
+     */
+    val targetGlobalIndex: Int? = null,
+    /** Normalized `[0f..1f]` position within [section] where the user released the thumb. */
+    val fractionInSection: Float = 0f,
 )
 
 /**
  * Snapshot of the currently visible video range in [com.youtubeplayer.screen.VideoListScreen],
- * supplied to `bottomOverlaySlot` so host apps can display indicators such as `"12 of 25,000"`.
+ * supplied to `bottomOverlaySlot` so host apps can display indicators such as `"Dec 2025 • 12 of 25,000"`.
  */
 @Immutable
 data class VideoListScrollInfo(
@@ -33,10 +99,12 @@ data class VideoListScrollInfo(
     val lastVisibleItemIndex: Int = -1,
     /** 0-based index of the primary (most-centered) visible video item (`-1` when the list is empty). */
     val currentVisibleItemIndex: Int = -1,
-    /** Total number of video items currently loaded in the list. */
+    /** Total number of video items in the catalog. */
     val totalItemCount: Int = 0,
     /** True while the user is scrolling, flinging, or dragging the fast scrollbar. */
     val isScrolling: Boolean = false,
+    /** Active [VideoListScrollSection] for the current visible item when `scrollSections` are provided. */
+    val currentSection: VideoListScrollSection? = null,
 )
 
 /**
@@ -75,4 +143,10 @@ data class VideoListConfig(
     val enableFastScrollbar: Boolean = true,
     /** Minimum item count required before showing the fast scrollbar. */
     val fastScrollbarMinItemCount: Int = 20,
+    /** Controls how `scrollSections` are distributed along the fast-scrollbar track. */
+    val sectionDistribution: VideoListSectionDistribution = VideoListSectionDistribution.AUTO,
+    /** Show subtle auto-thinned landmark labels (e.g. `2026`, `2025` or `A`, `E`, `M`, `Z`) along the fast scrollbar. */
+    val showFastScrollbarSectionTicks: Boolean = true,
+    /** Trigger subtle haptic feedback when dragging the fast scrollbar across section boundaries. */
+    val enableFastScrollbarSectionHaptics: Boolean = true,
 )

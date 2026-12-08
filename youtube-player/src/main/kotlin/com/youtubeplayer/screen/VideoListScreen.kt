@@ -77,11 +77,15 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import com.youtubeplayer.VideoListConfig
 import com.youtubeplayer.VideoListItem
 import com.youtubeplayer.VideoListScrollInfo
+import com.youtubeplayer.VideoListScrollSection
+import com.youtubeplayer.VideoListSectionJumpTarget
 import com.youtubeplayer.components.PreviewCandidate
+import com.youtubeplayer.components.ScrollSectionIndex
 import com.youtubeplayer.components.VideoListFastScrollbar
 import com.youtubeplayer.components.VideoListItemCard
 import com.youtubeplayer.components.VideoPreviewController
 import com.youtubeplayer.components.VideoSurface
+import com.youtubeplayer.components.buildScrollSectionIndex
 import com.youtubeplayer.components.computeVideoListScrollInfo
 import com.youtubeplayer.components.rememberVideoPreviewController
 import com.youtubeplayer.components.selectFocusedPreviewItemId
@@ -128,14 +132,16 @@ internal fun computeCollapsibleHeaderOffset(
  *   **100% of taps, long-presses, scroll drags, pull-to-refresh gestures, and corner overlay buttons
  *   hit the card and grid directly** with zero `AndroidView` touch interception and zero mid-fling
  *   `clearVideoSurface()` stalls.
- * - **25,000-Item GraphQL Fast Scroll & Bi-Directional Pagination:** Pass your GraphQL `count` via
- *   [totalItemCount], the 0-based start index of `items[0]` via [indexOffset], and [onJumpToIndex]
- *   so scrubbing the right-edge [VideoListFastScrollbar] to item `18,000 / 25,000` fires ONE
- *   GraphQL query on thumb release (with optional [onLoadPrevious] / [onLoadMore] for seamless
- *   upward and downward scrolling around the jumped page).
+ * - **Photos / Contacts-Style Grouped & 25,000-Item GraphQL Fast Scroll:** Pass [scrollSections]
+ *   (with exact per-group `count` from a batched `per_page: 0` GraphQL query for proportional
+ *   Google Photos-style scrubbing, or `count = null` for Contacts-style uniform rail navigation),
+ *   [totalItemCount], [indexOffset], and [onJumpToSection] / [onJumpToIndex] so scrubbing across
+ *   25,000 items fires ONE GraphQL query on thumb release (with optional [onLoadPrevious] /
+ *   [onLoadMore] for seamless bi-directional scrolling).
  * - **Visible Scroll Info for Bottom Overlay:** [bottomOverlaySlot] receives a reactive
  *   [VideoListScrollInfo] with global indices (`currentVisibleItemIndex`, `firstVisibleItemIndex`,
- *   `lastVisibleItemIndex`, `totalItemCount`, `isScrolling`) so consumers can display `"item i of n"`.
+ *   `lastVisibleItemIndex`, `totalItemCount`, `isScrolling`, `currentSection`) so consumers can
+ *   display `"Dec 2025 • 12 of 25,000"`.
  * - **Pinned Toolbar & Flexible Slots:** [titleSlot], optional [navigationIcon], [fixedMenuSlot],
  *   [overflowMenuSlot], enter-always collapsible (or pinned) [headerSlot], 4 thumbnail corner
  *   overlays, [itemBottomSlot], optional custom [thumbnailContent], pagination, and pull-to-refresh.
@@ -168,6 +174,9 @@ fun VideoListScreen(
     isLoadingPrevious: Boolean = false,
     onLoadPrevious: (() -> Unit)? = null,
     onJumpToIndex: ((targetIndex: Int) -> Unit)? = null,
+    scrollSections: List<VideoListScrollSection> = emptyList(),
+    itemSectionId: ((VideoListItem) -> String?)? = null,
+    onJumpToSection: ((VideoListSectionJumpTarget) -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     titleSlot: @Composable () -> Unit = {
         Text(
@@ -195,7 +204,14 @@ fun VideoListScreen(
 ) {
     val columns = config.columns.coerceAtLeast(1)
     val safeIndexOffset = indexOffset.coerceAtLeast(0)
-    val effectiveTotalCount = max(totalItemCount, safeIndexOffset + items.size)
+    val scrollSectionIndex = remember(scrollSections, config.sectionDistribution, totalItemCount, items.size, safeIndexOffset) {
+        buildScrollSectionIndex(
+            sections = scrollSections,
+            distribution = config.sectionDistribution,
+            fallbackTotalCount = max(totalItemCount, safeIndexOffset + items.size),
+        )
+    }
+    val effectiveTotalCount = max(max(totalItemCount, scrollSectionIndex.totalCount), safeIndexOffset + items.size)
     val isCollapsibleHeader = !config.pinHeader && headerSlot != null
     val loadingPreviousOffset = if (isLoadingPrevious && safeIndexOffset > 0) 1 else 0
     val contentStartOffset = loadingPreviousOffset
@@ -733,9 +749,15 @@ fun VideoListScreen(
                     viewportContent()
                 }
 
-                // LAYER 4: Right-edge draggable fast scrollbar for large lists (e.g. 25,000+ items).
-                val scrollbarTotal = if (onJumpToIndex != null) effectiveTotalCount else items.size
-                if (config.enableFastScrollbar && scrollbarTotal >= config.fastScrollbarMinItemCount) {
+                // LAYER 4: Right-edge draggable fast scrollbar for large / grouped lists (e.g. 25,000+ items).
+                val scrollbarTotal = if (onJumpToIndex != null || onJumpToSection != null || scrollSectionIndex.hasCounts) {
+                    effectiveTotalCount
+                } else {
+                    items.size
+                }
+                if (config.enableFastScrollbar &&
+                    (scrollbarTotal >= config.fastScrollbarMinItemCount || scrollSections.size >= 2)
+                ) {
                     VideoListFastScrollbar(
                         gridState = gridState,
                         items = items,
@@ -754,6 +776,12 @@ fun VideoListScreen(
                         totalItemCount = effectiveTotalCount,
                         indexOffset = safeIndexOffset,
                         onJumpToIndex = onJumpToIndex,
+                        scrollSections = scrollSections,
+                        sectionDistribution = config.sectionDistribution,
+                        showSectionTicks = config.showFastScrollbarSectionTicks,
+                        enableSectionHaptics = config.enableFastScrollbarSectionHaptics,
+                        itemSectionId = itemSectionId,
+                        onJumpToSection = onJumpToSection,
                         thumbColor = fastScrollbarThumbColor
                             ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
                         activeThumbColor = fastScrollbarActiveThumbColor
@@ -764,15 +792,17 @@ fun VideoListScreen(
                 }
 
                 // LAYER 5: Floating bottom overlay slot in its own isolated recomposition scope
-                // receiving live global VideoListScrollInfo (current/first/last visible index + total).
+                // receiving live global VideoListScrollInfo (current/first/last visible index + total + section).
                 if (bottomOverlaySlot != null) {
                     VideoListBottomOverlay(
                         gridState = gridState,
-                        loadedItemCount = items.size,
+                        items = items,
                         totalItemCount = effectiveTotalCount,
                         indexOffset = safeIndexOffset,
                         contentStartOffset = contentStartOffset,
                         isFastScrolling = isFastScrolling,
+                        scrollSectionIndex = scrollSectionIndex,
+                        itemSectionId = itemSectionId,
                         bottomOverlaySlot = bottomOverlaySlot,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
@@ -836,17 +866,28 @@ private fun BehindGridVideoPreviewSurface(
 @Composable
 private fun VideoListBottomOverlay(
     gridState: LazyGridState,
-    loadedItemCount: Int,
+    items: List<VideoListItem>,
     totalItemCount: Int,
     indexOffset: Int,
     contentStartOffset: Int,
     isFastScrolling: Boolean,
+    scrollSectionIndex: ScrollSectionIndex,
+    itemSectionId: ((VideoListItem) -> String?)?,
     bottomOverlaySlot: @Composable BoxScope.(scrollInfo: VideoListScrollInfo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val scrollInfo by remember(gridState, loadedItemCount, totalItemCount, indexOffset, contentStartOffset, isFastScrolling) {
+    val latestItemSectionId by rememberUpdatedState(itemSectionId)
+    val scrollInfo by remember(
+        gridState,
+        items,
+        totalItemCount,
+        indexOffset,
+        contentStartOffset,
+        isFastScrolling,
+        scrollSectionIndex,
+    ) {
         derivedStateOf {
-            if (loadedItemCount <= 0) {
+            if (items.isEmpty()) {
                 VideoListScrollInfo(totalItemCount = totalItemCount, isScrolling = isFastScrolling)
             } else {
                 val layoutInfo = gridState.layoutInfo
@@ -857,13 +898,13 @@ private fun VideoListBottomOverlay(
                 for (i in visible.indices) {
                     val info = visible[i]
                     val videoIdx = info.index - contentStartOffset
-                    if (videoIdx in 0 until loadedItemCount) {
+                    if (videoIdx in items.indices) {
                         indices.add(videoIdx)
                         tops.add(info.offset.y)
                         bottoms.add(info.offset.y + info.size.height)
                     }
                 }
-                computeVideoListScrollInfo(
+                val base = computeVideoListScrollInfo(
                     visibleVideoIndices = indices,
                     visibleTopsPx = tops,
                     visibleBottomsPx = bottoms,
@@ -873,6 +914,20 @@ private fun VideoListBottomOverlay(
                     isScrolling = gridState.isScrollInProgress || isFastScrolling,
                     indexOffset = indexOffset,
                 )
+                val resolvedSection = if (scrollSectionIndex.isEmpty || base.currentVisibleItemIndex < 0) {
+                    null
+                } else {
+                    val localCurrentIdx = base.currentVisibleItemIndex - indexOffset
+                    val currentItem = items.getOrNull(localCurrentIdx)
+                    val secId = currentItem?.let { item ->
+                        latestItemSectionId?.invoke(item) ?: item.sectionId
+                    }
+                    scrollSectionIndex.resolveSectionForPosition(
+                        globalIndex = base.currentVisibleItemIndex,
+                        visibleSectionId = secId,
+                    )
+                }
+                if (resolvedSection != null) base.copy(currentSection = resolvedSection) else base
             }
         }
     }

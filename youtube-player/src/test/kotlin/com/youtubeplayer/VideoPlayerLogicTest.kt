@@ -6,6 +6,7 @@ import com.youtubeplayer.components.DoubleTapSeekState
 import com.youtubeplayer.components.computeFullscreenSwipeVisuals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
@@ -409,5 +410,121 @@ class VideoPlayerLogicTest {
         assertEquals(-100f, partialReturn, 0.001f)
         val fullyShown = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(partialReturn, 200f, headerHeight)
         assertEquals(0f, fullyShown, 0.001f)
+    }
+
+    @Test
+    fun scrollSectionIndex_proportionalDateHistogramMapsVariableMonthSizes() {
+        // Descending date order where Dec 2025 is 40x larger than Jan 2026 (plus an empty Feb 2026 bucket).
+        val sections = listOf(
+            VideoListScrollSection(id = "2026-02", label = "Feb 2026", shortLabel = "2026", count = 0),
+            VideoListScrollSection(id = "2026-01", label = "Jan 2026", shortLabel = "2026", count = 12),
+            VideoListScrollSection(id = "2025-12", label = "Dec 2025", shortLabel = "2025", count = 480),
+            VideoListScrollSection(id = "2025-11", label = "Nov 2025", shortLabel = "2025", count = 95),
+        )
+        val index = com.youtubeplayer.components.buildScrollSectionIndex(sections)
+        assertTrue(index.hasCounts)
+        assertEquals(VideoListSectionDistribution.PROPORTIONAL, index.effectiveDistribution)
+        assertEquals(587, index.totalCount)
+
+        // Fraction 0 skips the 0-count Feb 2026 bucket and lands cleanly on Jan 2026 index 0.
+        val start = index.resolveAtFraction(0f)!!
+        assertEquals("2026-01", start.section.id)
+        assertEquals(0, start.targetGlobalIndex)
+
+        // Fraction 0.5 lands deep inside the large Dec 2025 bucket (indices 12..491).
+        val mid = index.resolveAtFraction(0.5f)!!
+        assertEquals("2025-12", mid.section.id)
+        assertEquals("Dec 2025", mid.section.label)
+        assertTrue(mid.targetGlobalIndex!! in 12..491)
+
+        // Fraction 1.0 lands on the final item of Nov 2025 (index 586).
+        val end = index.resolveAtFraction(1f)!!
+        assertEquals("2025-11", end.section.id)
+        assertEquals(586, end.targetGlobalIndex)
+
+        // Reverse position lookup resolves exact section in O(log G).
+        assertEquals("2026-01", index.resolveSectionForPosition(11)?.id)
+        assertEquals("2025-12", index.resolveSectionForPosition(12)?.id)
+        assertEquals("2025-12", index.resolveSectionForPosition(491)?.id)
+        assertEquals("2025-11", index.resolveSectionForPosition(492)?.id)
+    }
+
+    @Test
+    fun scrollSectionIndex_equalDistributionWithCountsInterpolatesThumbSmoothly() {
+        val sections = listOf(
+            VideoListScrollSection(id = "2025-11", label = "Nov 2025", shortLabel = "2025", count = 100),
+            VideoListScrollSection(id = "2025-12", label = "Dec 2025", shortLabel = "2025", count = 400),
+        )
+        val index = com.youtubeplayer.components.buildScrollSectionIndex(
+            sections = sections,
+            distribution = VideoListSectionDistribution.EQUAL,
+        )
+        assertEquals(VideoListSectionDistribution.EQUAL, index.effectiveDistribution)
+
+        // First half of track [0.0..0.5) belongs to Nov 2025; second half [0.5..1.0] belongs to Dec 2025.
+        val novMid = index.resolveAtFraction(0.25f)!!
+        assertEquals("2025-11", novMid.section.id)
+        assertTrue(novMid.targetGlobalIndex!! in 45..55)
+
+        val decMid = index.resolveAtFraction(0.75f)!!
+        assertEquals("2025-12", decMid.section.id)
+        assertTrue(decMid.targetGlobalIndex!! in 295..305)
+
+        // Reverse thumb mapping smoothly interpolates inside Dec 2025's [0.5..1.0] equal band.
+        val thumbAtDecStart = index.computeThumbFraction(100, 6, 500)
+        val thumbAtDecMid = index.computeThumbFraction(300, 6, 500)
+        assertEquals(0.5f, thumbAtDecStart, 0.01f)
+        assertEquals(0.75f, thumbAtDecMid, 0.02f)
+    }
+
+    @Test
+    fun scrollSectionIndex_unknownSizesUsesEqualBandsAndSectionIdReverseTracking() {
+        val alphabet = ('A'..'Z').map { ch ->
+            VideoListScrollSection(id = "$ch", label = "$ch", shortLabel = "$ch", count = null)
+        }
+        val index = com.youtubeplayer.components.buildScrollSectionIndex(alphabet)
+        assertFalse(index.hasCounts)
+        assertEquals(VideoListSectionDistribution.EQUAL, index.effectiveDistribution)
+
+        val first = index.resolveAtFraction(0f)!!
+        assertEquals("A", first.section.id)
+        assertNull(first.targetGlobalIndex)
+
+        val last = index.resolveAtFraction(1f)!!
+        assertEquals("Z", last.section.id)
+        assertNull(last.targetGlobalIndex)
+
+        // Reverse tracking via item.sectionId works without server counts.
+        assertEquals(0f, index.computeThumbFraction(0, 6, 100, visibleSectionId = "A"), 0.001f)
+        assertEquals(1f, index.computeThumbFraction(0, 6, 100, visibleSectionId = "Z"), 0.001f)
+        assertEquals(12f / 25f, index.computeThumbFraction(0, 6, 100, visibleSectionId = "M"), 0.001f)
+        assertEquals("M", index.resolveSectionForPosition(0, visibleSectionId = "M")?.id)
+    }
+
+    @Test
+    fun selectVisibleSectionTicks_deduplicatesYearsAndThinsAlphabet() {
+        // 1. Date months sharing year shortLabel collapse into single year landmarks.
+        val months = listOf(
+            VideoListScrollSection("2026-02", "Feb 2026", "2026", count = 50),
+            VideoListScrollSection("2026-01", "Jan 2026", "2026", count = 50),
+            VideoListScrollSection("2025-12", "Dec 2025", "2025", count = 100),
+            VideoListScrollSection("2025-11", "Nov 2025", "2025", count = 100),
+            VideoListScrollSection("2024-12", "Dec 2024", "2024", count = 100),
+        )
+        val dateIndex = com.youtubeplayer.components.buildScrollSectionIndex(months)
+        val yearTicks = com.youtubeplayer.components.selectVisibleSectionTicks(dateIndex, maxTicks = 8)
+        assertEquals(listOf("2026", "2025", "2024"), yearTicks.map { it.label })
+        assertEquals(0f, yearTicks[0].fraction, 0.001f)
+        assertEquals(100f / 400f, yearTicks[1].fraction, 0.001f)
+
+        // 2. 26 letters thinned to fit a phone rail without overlapping, anchoring A and Z.
+        val alphabet = ('A'..'Z').map { ch ->
+            VideoListScrollSection("$ch", "$ch", "$ch", count = null)
+        }
+        val alphaIndex = com.youtubeplayer.components.buildScrollSectionIndex(alphabet)
+        val letterTicks = com.youtubeplayer.components.selectVisibleSectionTicks(alphaIndex, maxTicks = 8)
+        assertTrue(letterTicks.size in 4..9)
+        assertEquals("A", letterTicks.first().label)
+        assertEquals("Z", letterTicks.last().label)
     }
 }
