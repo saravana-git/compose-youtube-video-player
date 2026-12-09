@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +58,7 @@ internal enum class SettingsSheetPage {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoSettingsBottomSheet(
+public fun VideoSettingsBottomSheet(
     state: VideoPlayerState,
     onDismiss: () -> Unit,
     onQualitySelected: ((VideoQualityOption) -> Unit)? = null,

@@ -1,4 +1,4 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,11 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.youtubeplayer.VideoListItem
-import com.youtubeplayer.VideoListScrollInfo
-import com.youtubeplayer.VideoListScrollSection
-import com.youtubeplayer.VideoListSectionDistribution
-import com.youtubeplayer.VideoListSectionJumpTarget
+import com.videoplayer.VideoListItem
+import com.videoplayer.VideoListScrollInfo
+import com.videoplayer.VideoListScrollSection
+import com.videoplayer.VideoListSectionDistribution
+import com.videoplayer.VideoListSectionJumpTarget
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -556,7 +556,7 @@ internal fun computeVideoListScrollInfo(
  *      [VideoListItem.sectionId] / [itemSectionId], and single-query [onJumpToSection] on release.
  */
 @Composable
-fun VideoListFastScrollbar(
+public fun VideoListFastScrollbar(
     gridState: LazyGridState,
     items: List<VideoListItem>,
     contentStartOffset: Int,

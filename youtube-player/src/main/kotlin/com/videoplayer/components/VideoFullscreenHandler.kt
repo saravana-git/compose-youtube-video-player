@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -165,7 +165,7 @@ internal fun VideoFullscreenSwipeHintOverlay(
  * - Intercepts the system Back button to exit fullscreen first
  */
 @Composable
-fun VideoFullscreenEffect(
+public fun VideoFullscreenEffect(
     isFullscreen: Boolean,
     onExitFullscreen: () -> Unit,
     orientation: FullscreenOrientation = FullscreenOrientation.LANDSCAPE,

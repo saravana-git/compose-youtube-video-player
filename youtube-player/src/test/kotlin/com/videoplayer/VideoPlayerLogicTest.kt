@@ -1,9 +1,9 @@
-package com.youtubeplayer
+package com.videoplayer
 
 import androidx.compose.ui.geometry.Offset
 import androidx.media3.exoplayer.ExoPlayer
-import com.youtubeplayer.components.DoubleTapSeekState
-import com.youtubeplayer.components.computeFullscreenSwipeVisuals
+import com.videoplayer.components.DoubleTapSeekState
+import com.videoplayer.components.computeFullscreenSwipeVisuals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -215,12 +215,12 @@ class VideoPlayerLogicTest {
     @Test
     fun videoListPreviewSelection_prefersCenteredPreviewableItemAndSkipsStaticItems() {
         val candidates = listOf(
-            com.youtubeplayer.components.PreviewCandidate(itemId = "top_clipped", hasPreview = true, topPx = -300, bottomPx = 100),
-            com.youtubeplayer.components.PreviewCandidate(itemId = "center_static", hasPreview = false, topPx = 120, bottomPx = 520),
-            com.youtubeplayer.components.PreviewCandidate(itemId = "center_preview", hasPreview = true, topPx = 540, bottomPx = 940),
-            com.youtubeplayer.components.PreviewCandidate(itemId = "bottom_preview", hasPreview = true, topPx = 960, bottomPx = 1360),
+            com.videoplayer.components.PreviewCandidate(itemId = "top_clipped", hasPreview = true, topPx = -300, bottomPx = 100),
+            com.videoplayer.components.PreviewCandidate(itemId = "center_static", hasPreview = false, topPx = 120, bottomPx = 520),
+            com.videoplayer.components.PreviewCandidate(itemId = "center_preview", hasPreview = true, topPx = 540, bottomPx = 940),
+            com.videoplayer.components.PreviewCandidate(itemId = "bottom_preview", hasPreview = true, topPx = 960, bottomPx = 1360),
         )
-        val selected = com.youtubeplayer.components.selectFocusedPreviewItemId(
+        val selected = com.videoplayer.components.selectFocusedPreviewItemId(
             candidates = candidates,
             viewportStartPx = 0,
             viewportEndPx = 1200,
@@ -228,18 +228,18 @@ class VideoPlayerLogicTest {
         assertEquals("center_preview", selected)
 
         val staticOnly = listOf(
-            com.youtubeplayer.components.PreviewCandidate(itemId = "a", hasPreview = false, topPx = 0, bottomPx = 400),
+            com.videoplayer.components.PreviewCandidate(itemId = "a", hasPreview = false, topPx = 0, bottomPx = 400),
         )
         assertEquals(
             null,
-            com.youtubeplayer.components.selectFocusedPreviewItemId(staticOnly, viewportStartPx = 0, viewportEndPx = 1000),
+            com.videoplayer.components.selectFocusedPreviewItemId(staticOnly, viewportStartPx = 0, viewportEndPx = 1000),
         )
     }
 
     @Test
     fun videoListPagination_triggersAtThresholdOnlyWhenMoreAvailable() {
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadMore(
+            com.videoplayer.components.shouldTriggerLoadMore(
                 lastVisibleVideoIndex = 10,
                 totalVideoCount = 50,
                 threshold = 6,
@@ -248,7 +248,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertTrue(
-            com.youtubeplayer.components.shouldTriggerLoadMore(
+            com.videoplayer.components.shouldTriggerLoadMore(
                 lastVisibleVideoIndex = 44,
                 totalVideoCount = 50,
                 threshold = 6,
@@ -257,7 +257,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadMore(
+            com.videoplayer.components.shouldTriggerLoadMore(
                 lastVisibleVideoIndex = 49,
                 totalVideoCount = 50,
                 threshold = 6,
@@ -266,7 +266,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadMore(
+            com.videoplayer.components.shouldTriggerLoadMore(
                 lastVisibleVideoIndex = 49,
                 totalVideoCount = 50,
                 threshold = 6,
@@ -278,7 +278,7 @@ class VideoPlayerLogicTest {
 
     @Test
     fun videoPreviewController_pauseForScrollKeepsSurfaceMountedAndStopDetaches() {
-        val controller = com.youtubeplayer.components.VideoPreviewController(
+        val controller = com.videoplayer.components.VideoPreviewController(
             exoPlayer = fakeExoPlayer(),
             ownsPlayer = false,
             mutePreview = true,
@@ -302,20 +302,20 @@ class VideoPlayerLogicTest {
 
     @Test
     fun fastScrollbar_mapsFractionsAccuratelyAcross25000Items() {
-        assertEquals(0f, com.youtubeplayer.components.computeScrollbarThumbFraction(0, 6, 25_000), 0.0001f)
-        assertEquals(1f, com.youtubeplayer.components.computeScrollbarThumbFraction(24_994, 6, 25_000), 0.0001f)
-        assertEquals(0.5f, com.youtubeplayer.components.computeScrollbarThumbFraction(12_497, 6, 25_000), 0.001f)
+        assertEquals(0f, com.videoplayer.components.computeScrollbarThumbFraction(0, 6, 25_000), 0.0001f)
+        assertEquals(1f, com.videoplayer.components.computeScrollbarThumbFraction(24_994, 6, 25_000), 0.0001f)
+        assertEquals(0.5f, com.videoplayer.components.computeScrollbarThumbFraction(12_497, 6, 25_000), 0.001f)
 
-        assertEquals(0, com.youtubeplayer.components.computeFastScrollTargetIndex(0f, 25_000))
-        assertEquals(12_500, com.youtubeplayer.components.computeFastScrollTargetIndex(0.5f, 25_000))
-        assertEquals(24_999, com.youtubeplayer.components.computeFastScrollTargetIndex(1f, 25_000))
-        assertEquals(0, com.youtubeplayer.components.computeFastScrollTargetIndex(-0.5f, 25_000))
-        assertEquals(24_999, com.youtubeplayer.components.computeFastScrollTargetIndex(1.5f, 25_000))
+        assertEquals(0, com.videoplayer.components.computeFastScrollTargetIndex(0f, 25_000))
+        assertEquals(12_500, com.videoplayer.components.computeFastScrollTargetIndex(0.5f, 25_000))
+        assertEquals(24_999, com.videoplayer.components.computeFastScrollTargetIndex(1f, 25_000))
+        assertEquals(0, com.videoplayer.components.computeFastScrollTargetIndex(-0.5f, 25_000))
+        assertEquals(24_999, com.videoplayer.components.computeFastScrollTargetIndex(1.5f, 25_000))
     }
 
     @Test
     fun videoListScrollInfo_tracksFirstLastAndCenteredVisibleItemIndex() {
-        val info = com.youtubeplayer.components.computeVideoListScrollInfo(
+        val info = com.videoplayer.components.computeVideoListScrollInfo(
             visibleVideoIndices = listOf(10, 11, 12),
             visibleTopsPx = listOf(-250, 150, 560),
             visibleBottomsPx = listOf(140, 550, 960),
@@ -330,7 +330,7 @@ class VideoPlayerLogicTest {
         assertEquals(25_000, info.totalItemCount)
         assertTrue(info.isScrolling)
 
-        val empty = com.youtubeplayer.components.computeVideoListScrollInfo(
+        val empty = com.videoplayer.components.computeVideoListScrollInfo(
             visibleVideoIndices = emptyList(),
             visibleTopsPx = emptyList(),
             visibleBottomsPx = emptyList(),
@@ -344,7 +344,7 @@ class VideoPlayerLogicTest {
         assertEquals(0, empty.totalItemCount)
 
         // Jumped GraphQL page window (page 361 starting at global index 18_000 of 25_000).
-        val jumped = com.youtubeplayer.components.computeVideoListScrollInfo(
+        val jumped = com.videoplayer.components.computeVideoListScrollInfo(
             visibleVideoIndices = listOf(0, 1, 2),
             visibleTopsPx = listOf(-250, 150, 560),
             visibleBottomsPx = listOf(140, 550, 960),
@@ -363,7 +363,7 @@ class VideoPlayerLogicTest {
     @Test
     fun videoListUpwardPagination_triggersOnlyWhenJumpedWindowNearTop() {
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+            com.videoplayer.components.shouldTriggerLoadPrevious(
                 firstVisibleVideoIndex = 0,
                 indexOffset = 0,
                 threshold = 6,
@@ -371,7 +371,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertTrue(
-            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+            com.videoplayer.components.shouldTriggerLoadPrevious(
                 firstVisibleVideoIndex = 4,
                 indexOffset = 18_000,
                 threshold = 6,
@@ -379,7 +379,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+            com.videoplayer.components.shouldTriggerLoadPrevious(
                 firstVisibleVideoIndex = 20,
                 indexOffset = 18_000,
                 threshold = 6,
@@ -387,7 +387,7 @@ class VideoPlayerLogicTest {
             ),
         )
         assertFalse(
-            com.youtubeplayer.components.shouldTriggerLoadPrevious(
+            com.videoplayer.components.shouldTriggerLoadPrevious(
                 firstVisibleVideoIndex = 2,
                 indexOffset = 18_000,
                 threshold = 6,
@@ -400,15 +400,15 @@ class VideoPlayerLogicTest {
     fun collapsibleHeaderOffset_hidesOnScrollUpAndReappearsOnScrollDown() {
         val headerHeight = 160f
         // Scrolling up (deltaY < 0) collapses header cleanly down to -headerHeight.
-        val halfHidden = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(0f, -80f, headerHeight)
+        val halfHidden = com.videoplayer.screen.computeCollapsibleHeaderOffset(0f, -80f, headerHeight)
         assertEquals(-80f, halfHidden, 0.001f)
-        val fullyHidden = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(halfHidden, -200f, headerHeight)
+        val fullyHidden = com.videoplayer.screen.computeCollapsibleHeaderOffset(halfHidden, -200f, headerHeight)
         assertEquals(-160f, fullyHidden, 0.001f)
 
         // Scrolling down (deltaY > 0) brings header smoothly back up to 0f.
-        val partialReturn = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(fullyHidden, 60f, headerHeight)
+        val partialReturn = com.videoplayer.screen.computeCollapsibleHeaderOffset(fullyHidden, 60f, headerHeight)
         assertEquals(-100f, partialReturn, 0.001f)
-        val fullyShown = com.youtubeplayer.screen.computeCollapsibleHeaderOffset(partialReturn, 200f, headerHeight)
+        val fullyShown = com.videoplayer.screen.computeCollapsibleHeaderOffset(partialReturn, 200f, headerHeight)
         assertEquals(0f, fullyShown, 0.001f)
     }
 
@@ -421,7 +421,7 @@ class VideoPlayerLogicTest {
             VideoListScrollSection(id = "2025-12", label = "Dec 2025", shortLabel = "2025", count = 480),
             VideoListScrollSection(id = "2025-11", label = "Nov 2025", shortLabel = "2025", count = 95),
         )
-        val index = com.youtubeplayer.components.buildScrollSectionIndex(sections)
+        val index = com.videoplayer.components.buildScrollSectionIndex(sections)
         assertTrue(index.hasCounts)
         assertEquals(VideoListSectionDistribution.PROPORTIONAL, index.effectiveDistribution)
         assertEquals(587, index.totalCount)
@@ -455,7 +455,7 @@ class VideoPlayerLogicTest {
             VideoListScrollSection(id = "2025-11", label = "Nov 2025", shortLabel = "2025", count = 100),
             VideoListScrollSection(id = "2025-12", label = "Dec 2025", shortLabel = "2025", count = 400),
         )
-        val index = com.youtubeplayer.components.buildScrollSectionIndex(
+        val index = com.videoplayer.components.buildScrollSectionIndex(
             sections = sections,
             distribution = VideoListSectionDistribution.EQUAL,
         )
@@ -482,7 +482,7 @@ class VideoPlayerLogicTest {
         val alphabet = ('A'..'Z').map { ch ->
             VideoListScrollSection(id = "$ch", label = "$ch", shortLabel = "$ch", count = null)
         }
-        val index = com.youtubeplayer.components.buildScrollSectionIndex(alphabet)
+        val index = com.videoplayer.components.buildScrollSectionIndex(alphabet)
         assertFalse(index.hasCounts)
         assertEquals(VideoListSectionDistribution.EQUAL, index.effectiveDistribution)
 
@@ -511,8 +511,8 @@ class VideoPlayerLogicTest {
             VideoListScrollSection("2025-11", "Nov 2025", "2025", count = 100),
             VideoListScrollSection("2024-12", "Dec 2024", "2024", count = 100),
         )
-        val dateIndex = com.youtubeplayer.components.buildScrollSectionIndex(months)
-        val yearTicks = com.youtubeplayer.components.selectVisibleSectionTicks(dateIndex, maxTicks = 8)
+        val dateIndex = com.videoplayer.components.buildScrollSectionIndex(months)
+        val yearTicks = com.videoplayer.components.selectVisibleSectionTicks(dateIndex, maxTicks = 8)
         assertEquals(listOf("2026", "2025", "2024"), yearTicks.map { it.label })
         assertEquals(0f, yearTicks[0].fraction, 0.001f)
         assertEquals(100f / 400f, yearTicks[1].fraction, 0.001f)
@@ -521,10 +521,41 @@ class VideoPlayerLogicTest {
         val alphabet = ('A'..'Z').map { ch ->
             VideoListScrollSection("$ch", "$ch", "$ch", count = null)
         }
-        val alphaIndex = com.youtubeplayer.components.buildScrollSectionIndex(alphabet)
-        val letterTicks = com.youtubeplayer.components.selectVisibleSectionTicks(alphaIndex, maxTicks = 8)
+        val alphaIndex = com.videoplayer.components.buildScrollSectionIndex(alphabet)
+        val letterTicks = com.videoplayer.components.selectVisibleSectionTicks(alphaIndex, maxTicks = 8)
         assertTrue(letterTicks.size in 4..9)
         assertEquals("A", letterTicks.first().label)
         assertEquals("Z", letterTicks.last().label)
+    }
+
+    @Test
+    fun binarySafeImmutableHolders_supportEqualityAndCopy() {
+        val playerCfg1 = VideoPlayerDefaults.config(seekStepMs = 15_000L)
+        val playerCfg2 = VideoPlayerConfig().copy(seekStepMs = 15_000L)
+        assertEquals(playerCfg1, playerCfg2)
+        assertEquals(playerCfg1.hashCode(), playerCfg2.hashCode())
+
+        val listCfg1 = VideoListDefaults.config(columns = 2, pinHeader = true)
+        val listCfg2 = VideoListConfig().copy(columns = 2, pinHeader = true)
+        assertEquals(listCfg1, listCfg2)
+        assertEquals(listCfg1.hashCode(), listCfg2.hashCode())
+
+        val pagination1 = VideoListPagination(totalItemCount = 25_000, indexOffset = 18_000, hasMore = true)
+        val pagination2 = VideoListPagination().copy(totalItemCount = 25_000, indexOffset = 18_000, hasMore = true)
+        assertEquals(pagination1, pagination2)
+        assertEquals(pagination1.hashCode(), pagination2.hashCode())
+
+        val fastScroll1 = VideoListFastScroll(
+            sections = listOf(VideoListScrollSection(id = "2025-12", label = "Dec 2025", count = 480)),
+        )
+        val fastScroll2 = VideoListFastScroll().copy(
+            sections = listOf(VideoListScrollSection(id = "2025-12", label = "Dec 2025", count = 480)),
+        )
+        assertEquals(fastScroll1, fastScroll2)
+        assertEquals(fastScroll1.hashCode(), fastScroll2.hashCode())
+
+        val layout1 = VideoListDefaults.layout()
+        val layout2 = VideoListLayout()
+        assertEquals(layout1, layout2)
     }
 }

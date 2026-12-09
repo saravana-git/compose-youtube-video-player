@@ -1,4 +1,4 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
 import android.content.Context
 import androidx.annotation.OptIn
@@ -22,14 +22,14 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import com.youtubeplayer.VideoListConfig
-import com.youtubeplayer.VideoPlayerCache
+import com.videoplayer.VideoListConfig
+import com.videoplayer.VideoPlayerCache
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Pure geometry descriptor for a visible item inside [com.youtubeplayer.screen.VideoListScreen],
+ * Pure geometry descriptor for a visible item inside [com.videoplayer.screen.VideoListScreen],
  * used to deterministically pick the single best candidate for auto-play preview.
  */
 internal data class PreviewCandidate(
@@ -123,7 +123,7 @@ internal fun shouldTriggerLoadPrevious(
 
 /**
  * Single-instance, lightweight preview player controller shared across all items in
- * [com.youtubeplayer.screen.VideoListScreen].
+ * [com.videoplayer.screen.VideoListScreen].
  *
  * Smooth-scrolling design:
  * - **Zero main-thread surface detach jank on scroll-start:** [pauseForScroll] hides the preview
@@ -137,8 +137,8 @@ internal fun shouldTriggerLoadPrevious(
  */
 @OptIn(UnstableApi::class)
 @Stable
-class VideoPreviewController internal constructor(
-    val exoPlayer: ExoPlayer,
+public class VideoPreviewController internal constructor(
+    public val exoPlayer: ExoPlayer,
     internal val ownsPlayer: Boolean,
     private val mutePreview: Boolean,
     private val loopPreview: Boolean,
@@ -148,23 +148,23 @@ class VideoPreviewController internal constructor(
      * a scroll gesture (hidden behind the static thumbnail) so scrolling never triggers a blocking
      * main-thread `clearVideoSurface()` barrier on touch-down.
      */
-    var mountedItemId: String? by mutableStateOf(null)
+    public var mountedItemId: String? by mutableStateOf(null)
         internal set
 
     /** True once at least one preview has been requested, allowing lazy single-surface mounting. */
-    var hasEverPlayed: Boolean by mutableStateOf(false)
+    public var hasEverPlayed: Boolean by mutableStateOf(false)
         internal set
 
     /** Monotonic counter incremented on every [playPreview] invocation so hosted overlays require fresh bounds. */
-    var playSessionId: Int by mutableStateOf(0)
+    public var playSessionId: Int by mutableStateOf(0)
         internal set
 
     /** ID of the item actively playing a preview, or null while scrolling/idle. */
-    var activeItemId: String? by mutableStateOf(null)
+    public var activeItemId: String? by mutableStateOf(null)
         internal set
 
     /** True once [exoPlayer] has rendered frame 0 for [activeItemId], enabling a smooth fade-in. */
-    var isFirstFrameRendered: Boolean by mutableStateOf(false)
+    public var isFirstFrameRendered: Boolean by mutableStateOf(false)
         internal set
 
     private var loadedItemId: String? = null
@@ -187,7 +187,7 @@ class VideoPreviewController internal constructor(
     /**
      * Begins or resumes muted looping preview playback for [itemId] at [previewUri].
      */
-    fun playPreview(itemId: String, previewUri: String) {
+    public fun playPreview(itemId: String, previewUri: String) {
         if (previewUri.isBlank()) {
             stopPreview()
             return
@@ -235,7 +235,7 @@ class VideoPreviewController internal constructor(
      * WITHOUT tearing down the `TextureView` synchronously on touch-down (preventing the
      * 50–150ms Media3 `clearVideoSurface()` main-thread stall at the start of a fling).
      */
-    fun pauseForScroll() {
+    public fun pauseForScroll() {
         if (activeItemId != null || exoPlayer.playWhenReady) {
             activeItemId = null
             isFirstFrameRendered = false
@@ -246,7 +246,7 @@ class VideoPreviewController internal constructor(
     /**
      * Stops preview playback completely, detaches the surface, and clears loaded state.
      */
-    fun stopPreview() {
+    public fun stopPreview() {
         mountedItemId = null
         activeItemId = null
         loadedItemId = null
@@ -315,7 +315,7 @@ private fun buildPreviewExoPlayer(
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberVideoPreviewController(
+public fun rememberVideoPreviewController(
     config: VideoListConfig = VideoListConfig(),
     externalExoPlayer: ExoPlayer? = null,
     dataSourceFactory: DataSource.Factory? = null,

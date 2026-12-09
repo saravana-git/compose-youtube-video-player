@@ -1,4 +1,4 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.youtubeplayer.VideoListItem
-import com.youtubeplayer.rememberVideoListThumbnail
+import com.videoplayer.VideoListItem
+import com.videoplayer.rememberVideoListThumbnail
 
 /**
  * YouTube Home-style video card component with:
@@ -52,7 +52,7 @@ import com.youtubeplayer.rememberVideoListThumbnail
  *   frame-0 loader) that renders instantaneously during fast scrolling.
  * - Optional inline video preview layer when [embedPreviewSurface] is `true` (standalone use),
  *   or zero-`AndroidView` hosted preview mode when [embedPreviewSurface] is `false` (used by
- *   [com.youtubeplayer.screen.VideoListScreen]'s behind-the-grid persistent preview surface so
+ *   [com.videoplayer.screen.VideoListScreen]'s behind-the-grid persistent preview surface so
  *   taps, long-presses, and scroll drags starting directly on the playing preview work 100% natively).
  * - Four corner overlay slots on the thumbnail frame: [topStartOverlay], [topEndOverlay],
  *   [bottomStartOverlay], and [bottomEndOverlay] (defaulting to the classic duration pill if null).
@@ -62,7 +62,7 @@ import com.youtubeplayer.rememberVideoListThumbnail
 @androidx.annotation.OptIn(UnstableApi::class)
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun VideoListItemCard(
+public fun VideoListItemCard(
     item: VideoListItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

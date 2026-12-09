@@ -1,4 +1,4 @@
-package com.youtubeplayer
+package com.videoplayer
 
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -27,6 +27,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.CoroutineScope
@@ -40,35 +41,37 @@ import java.util.Locale
  * `DataSource.Factory` auth, codecs, DRM, PiP, or MediaSession) and pass it via
  * [rememberVideoPlayerState].
  */
+@OptIn(UnstableApi::class)
 @Stable
-class VideoPlayerState(
-    val exoPlayer: ExoPlayer,
-    val config: VideoPlayerConfig = VideoPlayerConfig(),
+public class VideoPlayerState(
+    public val exoPlayer: ExoPlayer,
+    public val config: VideoPlayerConfig = VideoPlayerConfig(),
     private val coroutineScope: CoroutineScope? = null,
     private val ownsPlayer: Boolean = false,
+    internal val prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
 ) {
-    var playlist: List<VideoItem> by mutableStateOf(emptyList())
+    public var playlist: List<VideoItem> by mutableStateOf(emptyList())
         private set
 
-    var currentIndex: Int by mutableIntStateOf(0)
+    public var currentIndex: Int by mutableIntStateOf(0)
         private set
 
-    val currentVideo: VideoItem?
+    public val currentVideo: VideoItem?
         get() = playlist.getOrNull(currentIndex)
 
-    val hasNext: Boolean
+    public val hasNext: Boolean
         get() = currentIndex < playlist.lastIndex || exoPlayer.hasNextMediaItem()
 
-    val hasPrevious: Boolean
+    public val hasPrevious: Boolean
         get() = currentIndex > 0 || exoPlayer.hasPreviousMediaItem()
 
-    var isPlaying: Boolean by mutableStateOf(exoPlayer.isPlaying)
+    public var isPlaying: Boolean by mutableStateOf(exoPlayer.isPlaying)
         internal set
 
-    var isBuffering: Boolean by mutableStateOf(false)
+    public var isBuffering: Boolean by mutableStateOf(false)
         internal set
 
-    var isEnded: Boolean by mutableStateOf(false)
+    public var isEnded: Boolean by mutableStateOf(false)
         internal set
 
     /**
@@ -76,7 +79,7 @@ class VideoPlayerState(
      * Resets to `false` atomically on every item transition so swiping between videos never
      * flashes a stale frame from the previous video.
      */
-    var isFirstFrameRendered: Boolean by mutableStateOf(false)
+    public var isFirstFrameRendered: Boolean by mutableStateOf(false)
         internal set
 
     /**
@@ -88,62 +91,62 @@ class VideoPlayerState(
     internal var transitionPreviousMediaItem: MediaItem? = null
     internal var transitionPreviousMediaIndex: Int = -1
 
-    var errorMessage: String? by mutableStateOf(null)
+    public var errorMessage: String? by mutableStateOf(null)
         internal set
 
-    var currentPositionMs: Long by mutableLongStateOf(0L)
+    public var currentPositionMs: Long by mutableLongStateOf(0L)
         internal set
 
-    var durationMs: Long by mutableLongStateOf(0L)
+    public var durationMs: Long by mutableLongStateOf(0L)
         internal set
 
-    var bufferedPositionMs: Long by mutableLongStateOf(0L)
+    public var bufferedPositionMs: Long by mutableLongStateOf(0L)
         internal set
 
-    var playbackSpeed: Float by mutableFloatStateOf(config.defaultSpeed)
+    public var playbackSpeed: Float by mutableFloatStateOf(config.defaultSpeed)
         internal set
 
     private var _isMuted: Boolean by mutableStateOf(false)
-    val isMuted: Boolean
+    public val isMuted: Boolean
         get() = _isMuted
 
-    var areControlsVisible: Boolean by mutableStateOf(true)
+    public var areControlsVisible: Boolean by mutableStateOf(true)
         private set
 
-    var isFullscreen: Boolean by mutableStateOf(false)
+    public var isFullscreen: Boolean by mutableStateOf(false)
         private set
 
     /**
      * Normalized progress (`0f..1f`) while the user is swiping UP in portrait to enter fullscreen.
      */
-    var enterFullscreenDragProgress: Float by mutableFloatStateOf(0f)
+    public var enterFullscreenDragProgress: Float by mutableFloatStateOf(0f)
         internal set
 
     /**
      * Normalized progress (`0f..1f`) while the user is swiping DOWN in fullscreen to exit fullscreen.
      */
-    var exitFullscreenDragProgress: Float by mutableFloatStateOf(0f)
+    public var exitFullscreenDragProgress: Float by mutableFloatStateOf(0f)
         internal set
 
-    var isScrubbing: Boolean by mutableStateOf(false)
+    public var isScrubbing: Boolean by mutableStateOf(false)
         internal set
 
-    var isSettingsSheetVisible: Boolean by mutableStateOf(false)
+    public var isSettingsSheetVisible: Boolean by mutableStateOf(false)
         private set
 
-    var currentQuality: VideoQualityOption by mutableStateOf(VideoQualityOption.Auto)
+    public var currentQuality: VideoQualityOption by mutableStateOf(VideoQualityOption.Auto)
         private set
 
-    var availableQualities: List<VideoQualityOption> by mutableStateOf(listOf(VideoQualityOption.Auto))
+    public var availableQualities: List<VideoQualityOption> by mutableStateOf(listOf(VideoQualityOption.Auto))
         private set
 
-    var currentCaption: CaptionTrackOption by mutableStateOf(CaptionTrackOption.Off)
+    public var currentCaption: CaptionTrackOption by mutableStateOf(CaptionTrackOption.Off)
         private set
 
-    var availableCaptions: List<CaptionTrackOption> by mutableStateOf(listOf(CaptionTrackOption.Off))
+    public var availableCaptions: List<CaptionTrackOption> by mutableStateOf(listOf(CaptionTrackOption.Off))
         private set
 
-    val captionsEnabled: Boolean
+    public val captionsEnabled: Boolean
         get() = !currentCaption.isOff
 
     internal var interactionNonce: Int by mutableIntStateOf(0)
@@ -157,7 +160,7 @@ class VideoPlayerState(
     /**
      * Loads a playlist into [exoPlayer] and prepares gapless playback.
      */
-    fun setPlaylist(
+    public fun setPlaylist(
         items: List<VideoItem>,
         startIndex: Int = 0,
         playWhenReady: Boolean = config.autoPlay,
@@ -232,7 +235,7 @@ class VideoPlayerState(
      * Switches playback to [index] without re-preparing an already-buffered Media3 queue
      * (preserving gapless pre-buffering for Shorts/queue swipes).
      */
-    fun playItemAt(index: Int, playWhenReady: Boolean = true) {
+    public fun playItemAt(index: Int, playWhenReady: Boolean = true) {
         val count = if (playlist.isNotEmpty()) playlist.size else exoPlayer.mediaItemCount
         if (index !in 0 until count) return
         val switchingItem = index != currentIndex || exoPlayer.currentMediaItemIndex != index
@@ -251,7 +254,7 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun play() {
+    public fun play() {
         if (isEnded) {
             replay()
             return
@@ -261,12 +264,12 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun pause() {
+    public fun pause() {
         exoPlayer.pause()
         notifyUserInteraction()
     }
 
-    fun togglePlayPause() {
+    public fun togglePlayPause() {
         when {
             errorMessage != null -> retry()
             isEnded -> replay()
@@ -275,7 +278,7 @@ class VideoPlayerState(
         }
     }
 
-    fun replay() {
+    public fun replay() {
         errorMessage = null
         isEnded = false
         exoPlayer.seekTo(0L)
@@ -284,7 +287,7 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun retry() {
+    public fun retry() {
         errorMessage = null
         isEnded = false
         exoPlayer.prepare()
@@ -292,7 +295,7 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun seekTo(positionMs: Long) {
+    public fun seekTo(positionMs: Long) {
         val target = clampSeekPosition(positionMs, durationMs)
         currentPositionMs = target
         if (isEnded && target < durationMs) {
@@ -306,7 +309,7 @@ class VideoPlayerState(
      * Seeks relatively by [deltaMs] (negative to rewind, positive to fast-forward).
      * Returns the clamped target timestamp in milliseconds.
      */
-    fun seekBy(deltaMs: Long): Long {
+    public fun seekBy(deltaMs: Long): Long {
         val basePosition = if (isScrubbing) currentPositionMs else exoPlayer.currentPosition.coerceAtLeast(0L)
         val target = clampSeekPosition(basePosition + deltaMs, durationMs)
         currentPositionMs = target
@@ -317,7 +320,7 @@ class VideoPlayerState(
         return target
     }
 
-    fun skipToNext(): Boolean {
+    public fun skipToNext(): Boolean {
         if (currentIndex < playlist.lastIndex) {
             playItemAt(currentIndex + 1)
             return true
@@ -330,7 +333,7 @@ class VideoPlayerState(
         return false
     }
 
-    fun skipToPrevious(restartThresholdMs: Long = 3_000L): Boolean {
+    public fun skipToPrevious(restartThresholdMs: Long = 3_000L): Boolean {
         val canGoPrevItem = currentIndex > 0 || exoPlayer.hasPreviousMediaItem()
         if (canGoPrevItem && exoPlayer.currentPosition <= restartThresholdMs) {
             if (currentIndex > 0) {
@@ -357,14 +360,14 @@ class VideoPlayerState(
         return false
     }
 
-    fun setSpeed(speed: Float) {
+    public fun setSpeed(speed: Float) {
         val safeSpeed = speed.coerceIn(0.25f, 4.0f)
         playbackSpeed = safeSpeed
         exoPlayer.setPlaybackSpeed(safeSpeed)
         notifyUserInteraction()
     }
 
-    fun toggleMute(muted: Boolean) {
+    public fun toggleMute(muted: Boolean) {
         if (muted == _isMuted) return
         if (muted) {
             val currentVol = exoPlayer.volume
@@ -378,13 +381,13 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun toggleMute() = toggleMute(!_isMuted)
+    public fun toggleMute(): Unit = toggleMute(!_isMuted)
 
     /**
      * Selects a video quality option. Applies a Media3 [TrackSelectionOverride] for
      * player-discovered tracks and always invokes [customHandler] when supplied.
      */
-    fun selectQuality(
+    public fun selectQuality(
         quality: VideoQualityOption,
         customHandler: ((VideoQualityOption) -> Unit)? = null,
     ) {
@@ -412,7 +415,7 @@ class VideoPlayerState(
      * Selects a closed-caption / subtitle track option. Disables text tracks when [CaptionTrackOption.Off]
      * is chosen, or applies a Media3 [TrackSelectionOverride] for discovered tracks, and invokes [customHandler].
      */
-    fun selectCaption(
+    public fun selectCaption(
         option: CaptionTrackOption,
         customHandler: ((CaptionTrackOption) -> Unit)? = null,
     ) {
@@ -442,7 +445,7 @@ class VideoPlayerState(
         notifyUserInteraction()
     }
 
-    fun toggleCaptions(customHandler: ((CaptionTrackOption) -> Unit)? = null) {
+    public fun toggleCaptions(customHandler: ((CaptionTrackOption) -> Unit)? = null) {
         if (captionsEnabled) {
             selectCaption(CaptionTrackOption.Off, customHandler)
         } else {
@@ -456,16 +459,16 @@ class VideoPlayerState(
         }
     }
 
-    fun showControls() {
+    public fun showControls() {
         areControlsVisible = true
         notifyUserInteraction()
     }
 
-    fun hideControls() {
+    public fun hideControls() {
         areControlsVisible = false
     }
 
-    fun toggleControls() {
+    public fun toggleControls() {
         if (areControlsVisible) {
             hideControls()
         } else {
@@ -473,37 +476,37 @@ class VideoPlayerState(
         }
     }
 
-    fun notifyUserInteraction() {
+    public fun notifyUserInteraction() {
         interactionNonce++
     }
 
-    fun enterFullscreen() {
+    public fun enterFullscreen() {
         enterFullscreenDragProgress = 0f
         exitFullscreenDragProgress = 0f
         isFullscreen = true
         notifyUserInteraction()
     }
 
-    fun exitFullscreen() {
+    public fun exitFullscreen() {
         enterFullscreenDragProgress = 0f
         exitFullscreenDragProgress = 0f
         isFullscreen = false
         notifyUserInteraction()
     }
 
-    fun toggleFullscreen() {
+    public fun toggleFullscreen() {
         enterFullscreenDragProgress = 0f
         exitFullscreenDragProgress = 0f
         isFullscreen = !isFullscreen
         notifyUserInteraction()
     }
 
-    fun openSettings() {
+    public fun openSettings() {
         isSettingsSheetVisible = true
         showControls()
     }
 
-    fun closeSettings() {
+    public fun closeSettings() {
         isSettingsSheetVisible = false
         notifyUserInteraction()
     }
@@ -627,7 +630,7 @@ class VideoPlayerState(
         }
     }
 
-    fun release() {
+    public fun release() {
         if (ownsPlayer) {
             exoPlayer.release()
         }
@@ -655,23 +658,28 @@ private fun VideoItem.toMediaItem(): MediaItem {
  * Primary [rememberVideoPlayerState] overload for host apps supplying their own Media3 [ExoPlayer].
  *
  * The supplied [exoPlayer] is never released by this composable (preserving PiP, background playback,
- * custom `DataSource.Factory` auth, DRM, and navigation continuity).
+ * custom `DataSource.Factory` auth, DRM, and navigation continuity). Pass [prefetchCacheDataSourceFactory]
+ * here when using [com.videoplayer.screen.MultipleVideoPlayerScreen] or
+ * [com.videoplayer.screen.VideoShortsPager] so the UI screens stay free of `@UnstableApi` parameters.
  */
+@OptIn(UnstableApi::class)
 @Composable
-fun rememberVideoPlayerState(
+public fun rememberVideoPlayerState(
     exoPlayer: ExoPlayer,
-    config: VideoPlayerConfig = VideoPlayerConfig(),
+    config: VideoPlayerConfig = VideoPlayerDefaults.config(),
     manageLifecycle: Boolean = false,
+    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     customQualities: List<VideoQualityOption>? = null,
     customCaptions: List<CaptionTrackOption>? = null,
 ): VideoPlayerState {
     val scope = rememberCoroutineScope()
-    val state = remember(exoPlayer, config) {
+    val state = remember(exoPlayer, config, prefetchCacheDataSourceFactory) {
         VideoPlayerState(
             exoPlayer = exoPlayer,
             config = config,
             coroutineScope = scope,
             ownsPlayer = false,
+            prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
         )
     }
 
@@ -693,25 +701,33 @@ fun rememberVideoPlayerState(
 }
 
 /**
- * Convenience [rememberVideoPlayerState] overload that creates, manages, and releases an internal
- * Media3 [ExoPlayer] for the given [items], optionally configured with a custom [dataSourceFactory].
+ * Convenience [rememberVideoPlayerState] overload for playlist / multi-video playback.
+ * Creates, manages, and releases an internal Media3 [ExoPlayer] (unless [externalPlayer] is supplied),
+ * optionally configured with a custom [dataSourceFactory] and [prefetchCacheDataSourceFactory].
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun rememberVideoPlayerState(
+public fun rememberVideoPlayerState(
     items: List<VideoItem>,
     initialIndex: Int = 0,
-    config: VideoPlayerConfig = VideoPlayerConfig(),
+    config: VideoPlayerConfig = VideoPlayerDefaults.config(),
     dataSourceFactory: DataSource.Factory? = null,
     externalPlayer: ExoPlayer? = null,
+    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     customQualities: List<VideoQualityOption>? = null,
     customCaptions: List<CaptionTrackOption>? = null,
 ): VideoPlayerState {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val cachedDataSourceFactory = remember(context, dataSourceFactory, config.enablePreCaching, externalPlayer) {
-        if (externalPlayer == null && config.enablePreCaching) {
+    val cachedDataSourceFactory = remember(
+        context,
+        dataSourceFactory,
+        config.enablePreCaching,
+        externalPlayer,
+        prefetchCacheDataSourceFactory,
+    ) {
+        prefetchCacheDataSourceFactory ?: if (externalPlayer == null && config.enablePreCaching) {
             VideoPlayerCache.createCachedDataSourceFactory(
                 context = context.applicationContext,
                 upstreamFactory = dataSourceFactory,
@@ -738,6 +754,7 @@ fun rememberVideoPlayerState(
             config = config,
             coroutineScope = scope,
             ownsPlayer = externalPlayer == null,
+            prefetchCacheDataSourceFactory = cachedDataSourceFactory,
         )
     }
 
@@ -779,6 +796,62 @@ fun rememberVideoPlayerState(
     )
 
     return state
+}
+
+/**
+ * Convenience [rememberVideoPlayerState] overload for playing a single [VideoItem].
+ */
+@OptIn(UnstableApi::class)
+@Composable
+public fun rememberVideoPlayerState(
+    video: VideoItem,
+    config: VideoPlayerConfig = VideoPlayerDefaults.config(),
+    dataSourceFactory: DataSource.Factory? = null,
+    externalPlayer: ExoPlayer? = null,
+    customQualities: List<VideoQualityOption>? = null,
+    customCaptions: List<CaptionTrackOption>? = null,
+): VideoPlayerState {
+    val singleItemList = remember(video) { listOf(video) }
+    return rememberVideoPlayerState(
+        items = singleItemList,
+        initialIndex = 0,
+        config = config,
+        dataSourceFactory = dataSourceFactory,
+        externalPlayer = externalPlayer,
+        customQualities = customQualities,
+        customCaptions = customCaptions,
+    )
+}
+
+/**
+ * Convenience [rememberVideoPlayerState] overload for playing a single direct [videoUrl].
+ */
+@OptIn(UnstableApi::class)
+@Composable
+public fun rememberVideoPlayerState(
+    videoUrl: String,
+    title: String = "",
+    subtitle: String = "",
+    thumbnailUri: String? = null,
+    subtitleUri: String? = null,
+    config: VideoPlayerConfig = VideoPlayerDefaults.config(),
+    dataSourceFactory: DataSource.Factory? = null,
+): VideoPlayerState {
+    val item = remember(videoUrl, title, subtitle, thumbnailUri, subtitleUri) {
+        VideoItem(
+            id = videoUrl,
+            title = title,
+            subtitle = subtitle,
+            mediaUri = videoUrl,
+            thumbnailUri = thumbnailUri,
+            subtitleUri = subtitleUri,
+        )
+    }
+    return rememberVideoPlayerState(
+        video = item,
+        config = config,
+        dataSourceFactory = dataSourceFactory,
+    )
 }
 
 @Composable

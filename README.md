@@ -1,14 +1,15 @@
-# Compose YouTube Video Player (`com.youtubeplayer`)
+# Compose YouTube Video Player (`com.videoplayer`)
 
 [![JitPack](https://jitpack.io/v/saravana-git/compose-youtube-video-player.svg)](https://jitpack.io/#saravana-git/compose-youtube-video-player)
 
-A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube experience — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed for **inversion of control** with external `ExoPlayer` injection, composable slot APIs, smooth single-instance MP4 list previews, seamless thumbnail posters, and gapless playlist / Shorts queues.
+A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube experience — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed with **Kotlin `explicitApi()`**, **binary-safe `@Immutable` holders**, **zero `@UnstableApi` leakage on UI composables**, inversion of control via external `ExoPlayer` injection, smooth single-instance MP4 list previews, Photos/Contacts-style grouped 25k fast scrolling, and gapless playlist / Shorts queues.
 
 ## Documentation
 
-- **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, GraphQL 25k fast scroll, and troubleshooting.
-- **[Migration Guide: `1.0.0-alpha8` → `1.0.0-alpha9`](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** — `bottomOverlaySlot(scrollInfo)`, GraphQL 25k fast scroll & `onJumpToIndex`, enter-always collapsible `headerSlot`, and keyboard/touch fixes.
-- **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Complete symbol/package mapping, before/after snippets, and upgrade checklist.
+- **[Migration Guide: `1.0.0-alpha9` → `1.0.0-alpha11`](docs/MIGRATION_ALPHA9_TO_ALPHA11.md)** — Pre-beta API refactor (`com.videoplayer` package, domain-grouped `VideoListScreen`, single canonical state-hoisted players, zero `@UnstableApi` on UI screens).
+- **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, GraphQL 25k grouped fast scroll, and troubleshooting.
+- **[Migration Guide: `1.0.0-alpha8` → `1.0.0-alpha9`](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** — Earlier `bottomOverlaySlot(scrollInfo)`, fast scroll, and collapsible header changes.
+- **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Earlier `YouTube*` → `Video*` rename guide.
 - **[V2.0 Roadmap](docs/ROADMAP_V2.md)** — Planned post-`1.0.0` enhancements (prepend anchor preservation, shimmer loading, watched progress bars, 2x long-press boost, PiP, Baseline Profiles).
 
 ## Screenshots
@@ -45,7 +46,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ### Via JitPack
 
-- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha9)
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha11)
 - **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
@@ -64,11 +65,11 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha9")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha11")
 }
 ```
 
-> Upgrading from `1.0.0-alpha8`? See the **[Migration Guide (`1.0.0-alpha8` → `1.0.0-alpha9`)](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** for `bottomOverlaySlot(scrollInfo)`, GraphQL 25k fast scroll, and enter-always collapsible `headerSlot`. Upgrading from `1.0.0-alpha7`? Also see **[`1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)**.
+> Upgrading from `1.0.0-alpha9`? Follow the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha11`)](docs/MIGRATION_ALPHA9_TO_ALPHA11.md)** to update the `com.videoplayer` package and clean state-hoisted APIs.
 
 ### Build Binary Locally (Release AAR / MavenLocal)
 
@@ -96,199 +97,199 @@ Add `INTERNET` permission (for remote streams) and prevent Activity recreation o
     android:exported="true" />
 ```
 
-## Features
-
-- **Ready-to-Use Screen Experiences (`com.youtubeplayer.screen`)**:
-  - **`VideoListScreen`**: YouTube Home-style feed & configurable multi-column grid with static thumbnails (`.jpg`) + smooth single-instance muted MP4 previews (behind-the-grid `VideoSurface` for 100% native tap/scroll on playing previews, auto-play after configurable scroll-settle delay + instant long-press trigger), pinned toolbar (`titleSlot`, `fixedMenuSlot`, `overflowMenuSlot`), enter-always collapsible (or pinnable) `headerSlot`, 4 thumbnail corner overlays, `itemBottomSlot`, floating `bottomOverlaySlot(scrollInfo)`, Photos/Contacts-style grouped & 25k-item draggable `VideoListFastScrollbar` (`scrollSections`, landmark ticks, haptics, GraphQL `onJumpToSection` / `onJumpToIndex`), pull-to-refresh, and bi-directional pagination.
-  - **`SingleVideoPlayerScreen`**: Dedicated single-video watch screen built on `components.VideoPlayer` with seamless thumbnail poster shutter, portrait title/subtitle header, optional `detailsContent` slot, and fullscreen handling.
-  - **`MultipleVideoPlayerScreen` & `VideoShortsPager`**: Multi-video portrait playlist + full-bleed vertical Shorts swipe built on `components.VideoPlayer` with background neighbor byte & thumbnail pre-caching, real video thumbnail posters, and a `450ms` delayed loading spinner.
-- **Modular Reusable Components (`com.youtubeplayer.components`)**: `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoPreviewController`, `VideoMiniPlayerContainer`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, and `VideoFullscreenEffect`.
-- **Inversion of Control (`exoPlayer: ExoPlayer`)**: Supply your own Media3 `ExoPlayer` (custom `OkHttpDataSource.Factory` auth headers, DRM, FFmpeg/AV1 codecs, PiP, MediaSession) — the library never destroys externally owned players.
-- **Composable Slot APIs**: Customize chrome and metadata via `topBarActions`, `bottomBarActions`, `videoOverlay`, `posterContent`, `detailsContent`, and `VideoListScreen` toolbar/header/corner/bottom slots.
-- **Reactive Telemetry & Controls (`VideoPlayerState`)**: Exposes `isPlaying`, `isBuffering`, `isEnded`, `currentPositionMs`, `durationMs`, `bufferedPositionMs`, `playbackSpeed`, `isMuted`, `areControlsVisible`, `currentQuality`, `availableQualities`, plus `seekTo`, `seekBy`, `setSpeed`, `toggleMute`, `selectQuality`, `showControls`, `hideControls`, and `toggleControls`.
-- **Configurable Theming (`VideoPlayerColors`) & Gestures (`VideoPlayerConfig`)**: Brand colors via `VideoPlayerDefaults.colors(...)` and tune `seekStepMs`, `enableDoubleTapSeek`, `enableVerticalSwipe`, `swipeThresholdDp`, `loadingSpinnerDelayMs`, and `autoHideControlsTimeoutMs`.
-
 ## Package & Public API Overview
 
 | Package | Public APIs |
 | --- | --- |
-| `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
-| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
-| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoListScrollInfo`, `VideoListScrollSection`, `VideoListSectionDistribution`, `VideoListSectionJumpTarget`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+| `com.videoplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
+| `com.videoplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
+| `com.videoplayer` | `VideoListState`, `rememberVideoListState`, `VideoListDefaults`, `VideoListConfig`, `VideoListColors`, `VideoListLayout`, `VideoListPagination`, `VideoListFastScroll`, `VideoListThumbnailOverlays`, `VideoListItem`, `VideoListScrollInfo`, `VideoListScrollSection`, `VideoListSectionDistribution`, `VideoListSectionJumpTarget`, `VideoItem`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerDefaults`, `VideoPlayerConfig`, `VideoPlayerColors`, `VideoPlayerCallbacks`, `VideoPlayerSlots`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed` |
 
 ## Quick Start
 
-### 1. Video List Screen — `com.youtubeplayer.screen.VideoListScreen`
+### 1. Video List Screen — `com.videoplayer.screen.VideoListScreen`
 
 ```kotlin
-import com.youtubeplayer.VideoListConfig
-import com.youtubeplayer.VideoListItem
-import com.youtubeplayer.screen.VideoListScreen
+import com.videoplayer.VideoListDefaults
+import com.videoplayer.VideoListFastScroll
+import com.videoplayer.VideoListPagination
+import com.videoplayer.VideoListThumbnailOverlays
+import com.videoplayer.rememberVideoListState
+import com.videoplayer.screen.VideoListScreen
 
-VideoListScreen(
-    items = videoListItems, // VideoListItem(id, title, subtitle, thumbnailUri = "*.jpg", previewUri = "*.mp4", durationLabel)
-    onItemClick = { item -> /* Open SingleVideoPlayerScreen or MultipleVideoPlayerScreen */ },
-    config = VideoListConfig(
+val listState = rememberVideoListState(
+    config = VideoListDefaults.config(
         autoPlayPreview = true,
         previewStartDelayMs = 350L,
         enableLongPressPreview = true,
-        pinHeader = false,           // Toolbar stays pinned; headerSlot scrolls with list by default
+        pinHeader = false,           // Enter-always collapsible headerSlot
         columns = 1,                 // 1 = YouTube Home feed, 2+ = multi-column grid
         enableFastScrollbar = true,  // Draggable right-edge fast scrollbar for 25,000+ items
     ),
     previewDataSourceFactory = okHttpDataSourceFactory, // Optional auth / custom OkHttp for MP4 previews
-    thumbnailContent = { item, modifier ->
-        // Optional custom image loader (e.g. Coil AsyncImage); omit to use built-in LRU loader
-        AsyncImage(
-            model = item.thumbnailUri,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = modifier,
-        )
-    },
-    isRefreshing = isRefreshing,
+)
+
+VideoListScreen(
+    items = uiState.items,
+    onItemClick = { item -> /* Open SingleVideoPlayerScreen or MultipleVideoPlayerScreen */ },
+    state = listState,
+    pagination = VideoListPagination(
+        totalItemCount = uiState.totalCount,
+        indexOffset = uiState.indexOffset,
+        hasMore = uiState.hasMore,
+        isLoadingMore = uiState.isLoadingMore,
+        onLoadMore = { viewModel.loadNextPage() },
+        isLoadingPrevious = uiState.isLoadingPrevious,
+        onLoadPrevious = { viewModel.loadPreviousPage() },
+    ),
+    fastScroll = VideoListFastScroll(
+        sections = uiState.scrollSections, // Optional Photos Month/Year or Contacts A-Z sections
+        onJumpToIndex = { viewModel.jumpToGlobalIndex(it) },
+        onJumpToSection = { target ->
+            target.targetGlobalIndex?.let(viewModel::jumpToGlobalIndex)
+                ?: viewModel.jumpToSectionKey(target.section.id)
+        },
+    ),
+    isRefreshing = uiState.isRefreshing,
     onRefresh = { viewModel.refresh() },
-    isLoadingMore = isLoadingMore,
-    hasMore = hasMore,
-    onLoadMore = { viewModel.loadNextPage() },
     titleSlot = { Text("Home") },
     fixedMenuSlot = { /* Fixed toolbar action buttons */ },
     overflowMenuSlot = { dismiss -> /* DropdownMenuItem entries */ },
     headerSlot = { /* Search bar, filter chips, sort controls */ },
-    thumbnailTopStartOverlay = { item, isPreviewPlaying -> /* Top-left badge */ },
-    thumbnailTopEndOverlay = { item, isPreviewPlaying -> /* Top-right badge */ },
-    thumbnailBottomStartOverlay = { item, isPreviewPlaying -> /* Bottom-left badge */ },
-    thumbnailBottomEndOverlay = { item, isPreviewPlaying -> /* Bottom-right badge (defaults to durationLabel) */ },
+    thumbnailOverlays = VideoListThumbnailOverlays(
+        topEnd = { item, isPreviewPlaying -> /* Top-right badge */ },
+    ),
     itemBottomSlot = { item -> /* Custom metadata row below thumbnail frame */ },
-    fastScrollbarLabel = { index, _ -> "${index + 1} / ${videoListItems.size}" },
     bottomOverlaySlot = { scrollInfo ->
-        // Floating video position pill (e.g. "42 of 25000")
         if (scrollInfo.currentVisibleItemIndex >= 0) {
-            Text("${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
+            val prefix = scrollInfo.currentSection?.label?.let { "$it • " }.orEmpty()
+            Text("$prefix${scrollInfo.currentVisibleItemIndex + 1} of ${scrollInfo.totalItemCount}")
         }
     },
 )
 ```
 
-### 2. Single-Video Screen — `com.youtubeplayer.screen.SingleVideoPlayerScreen`
+### 2. Single-Video Screen — `com.videoplayer.screen.SingleVideoPlayerScreen`
 
 ```kotlin
-import com.youtubeplayer.screen.SingleVideoPlayerScreen
+import com.videoplayer.VideoPlayerCallbacks
+import com.videoplayer.VideoPlayerSlots
+import com.videoplayer.rememberVideoPlayerState
+import com.videoplayer.screen.SingleVideoPlayerScreen
 
-// Drop-in URL overload:
-SingleVideoPlayerScreen(
+val playerState = rememberVideoPlayerState(
     videoUrl = "https://example.com/protected/stream.mp4",
     title = "Protected Stream",
     subtitle = "Channel Name",
     thumbnailUri = "https://example.com/protected/thumb.jpg",
     dataSourceFactory = okHttpDataSourceFactory, // Optional auth / headers
+)
+
+SingleVideoPlayerScreen(
+    state = playerState,
+    callbacks = VideoPlayerCallbacks(onBack = onBack),
+    slots = VideoPlayerSlots(topBarActions = { /* Cast / Share */ }),
     detailsContent = {
         /* Optional metadata, description, or action buttons below the title */
     },
 )
-
-// External ExoPlayer overload (for ViewModel-owned players, PiP, DRM, or custom caching):
-SingleVideoPlayerScreen(
-    exoPlayer = exoPlayer,
-    title = "Protected Stream",
-    subtitle = "Channel Name",
-    thumbnailUri = "https://example.com/protected/thumb.jpg",
-    playerState = playerState,
-)
 ```
 
-### 3. Multi-Video Playlist & Shorts Screen — `com.youtubeplayer.screen.MultipleVideoPlayerScreen`
+### 3. Multi-Video Playlist & Shorts Screen — `com.videoplayer.screen.MultipleVideoPlayerScreen`
 
 ```kotlin
-import com.youtubeplayer.FullscreenOrientation
-import com.youtubeplayer.screen.MultipleVideoPlayerScreen
+import com.videoplayer.FullscreenOrientation
+import com.videoplayer.rememberVideoPlayerState
+import com.videoplayer.screen.MultipleVideoPlayerScreen
+
+val playerState = rememberVideoPlayerState(
+    items = playlist,
+    externalPlayer = exoPlayer, // Optional externally owned ExoPlayer
+    prefetchCacheDataSourceFactory = cachedFactory, // Optional when supplying external ExoPlayer
+)
 
 MultipleVideoPlayerScreen(
-    playlist = playlist,
+    state = playerState,
     playlistTitle = "Blender Open Movies",
-    fullscreenOrientation = FullscreenOrientation.UNSPECIFIED, // Follows device orientation by default
-    prefetchCacheDataSourceFactory = cachedFactory, // Optional: pass when supplying your own external ExoPlayer
+    fullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     thumbnailHeaders = mapOf("Authorization" to "Bearer $token"),
 )
 ```
 
-### 4. Standalone Gapless Shorts Feed — `com.youtubeplayer.screen.VideoShortsPager`
+### 4. Standalone Gapless Shorts Feed — `com.videoplayer.screen.VideoShortsPager`
 
 ```kotlin
-import com.youtubeplayer.VideoPlayerCache
-import com.youtubeplayer.screen.VideoShortsPager
+import com.videoplayer.VideoPlayerCache
+import com.videoplayer.rememberVideoPlayerState
+import com.videoplayer.screen.VideoShortsPager
 
-// Built-in managed players enable fast-start buffering + LRU disk pre-caching automatically.
-// For external ExoPlayer instances (e.g. custom OkHttpDataSource auth), wrap your factory in 2 lines:
 val cachedFactory = VideoPlayerCache.createCachedDataSourceFactory(context, okHttpDataSourceFactory)
 val exoPlayer = ExoPlayer.Builder(context)
     .setLoadControl(VideoPlayerCache.createFastStartLoadControl())
     .setMediaSourceFactory(DefaultMediaSourceFactory(cachedFactory))
     .build()
 
-VideoShortsPager(
+val playerState = rememberVideoPlayerState(
     exoPlayer = exoPlayer,
+    prefetchCacheDataSourceFactory = cachedFactory,
+)
+
+VideoShortsPager(
+    state = playerState,
     items = shortsItems,
-    prefetchCacheDataSourceFactory = cachedFactory, // Prefetches next (+1, +2) and prev (-1) videos automatically
     onPageChanged = { page -> exoPlayer.seekTo(page, 0L) },
 )
 ```
 
-### 5. Core Reusable Player Component — `com.youtubeplayer.components.VideoPlayer`
+### 5. Core Reusable Player Component — `com.videoplayer.components.VideoPlayer`
 
 ```kotlin
-import com.youtubeplayer.*
-import com.youtubeplayer.components.VideoPlayer
+import com.videoplayer.VideoPlayerCallbacks
+import com.videoplayer.VideoPlayerDefaults
+import com.videoplayer.VideoPlayerSlots
+import com.videoplayer.components.VideoPlayer
+import com.videoplayer.rememberVideoPlayerState
 
 val playerState = rememberVideoPlayerState(
     exoPlayer = exoPlayer,
-    config = VideoPlayerConfig(
+    config = VideoPlayerDefaults.config(
         autoHideControlsTimeoutMs = 3_000L,
         seekStepMs = 10_000L,
         enableDoubleTapSeek = true,
         enableVerticalSwipe = true,
-        swipeThresholdDp = 60f,
-        defaultSpeed = 1.0f,
     ),
 )
 
 VideoPlayer(
-    exoPlayer = exoPlayer,
-    title = "Custom Authenticated Stream",
+    state = playerState,
     modifier = Modifier
         .fillMaxWidth()
         .aspectRatio(16f / 9f),
-    playerState = playerState,
-    colors = VideoPlayerDefaults.colors(
-        accentColor = Color(0xFFFF0000),
-    ),
+    title = "Custom Authenticated Stream",
+    colors = VideoPlayerDefaults.colors(accentColor = Color(0xFFFF0000)),
     currentIndex = currentIndex,
     queueSize = queue.size,
     isFullscreen = isFullscreen,
-    onPrevious = { /* previous track */ },
-    onNext = { /* next track */ },
-    onToggleFullscreen = { target -> isFullscreen = target },
-    onBack = { isFullscreen = false },
-    topBarActions = {
-        IconButton(onClick = { /* Cast / custom action */ }) {
-            Icon(Icons.Rounded.Cast, contentDescription = "Cast", tint = Color.White)
-        }
-    },
-    bottomBarActions = {
-        Text("HD", color = Color.White, fontSize = 11.sp)
-    },
-    videoOverlay = {
-        /* Optional custom overlay layer (toasts, watermarks, etc.) */
-    },
+    callbacks = VideoPlayerCallbacks(
+        onPrevious = { /* previous track */ },
+        onNext = { /* next track */ },
+        onToggleFullscreen = { target -> isFullscreen = target },
+        onBack = { isFullscreen = false },
+    ),
+    slots = VideoPlayerSlots(
+        topBarActions = { /* Cast / custom action */ },
+        bottomBarActions = { Text("HD", color = Color.White, fontSize = 11.sp) },
+        videoOverlay = { /* Optional custom overlay layer */ },
+    ),
 )
 ```
 
-### 6. Swipe-Down Mini-Player Container — `com.youtubeplayer.components.VideoMiniPlayerContainer`
+### 6. Swipe-Down Mini-Player Container — `com.videoplayer.components.VideoMiniPlayerContainer`
 
 ```kotlin
-import com.youtubeplayer.components.MiniPlayerMode
-import com.youtubeplayer.components.VideoMiniPlayerContainer
-import com.youtubeplayer.components.rememberVideoMiniPlayerState
+import com.videoplayer.components.MiniPlayerMode
+import com.videoplayer.components.VideoMiniPlayerContainer
+import com.videoplayer.components.rememberVideoMiniPlayerState
 
 val miniPlayerState = rememberVideoMiniPlayerState(initialMode = MiniPlayerMode.EXPANDED)
 
@@ -305,38 +306,36 @@ VideoMiniPlayerContainer(
 For the best swipe, startup, and scrolling experience (especially with external `ExoPlayer` instances or local-network MP4 servers), see the full **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)**:
 
 - **Wire fast-start `LoadControl`:** Use `VideoPlayerCache.createFastStartLoadControl(bufferForPlaybackMs = 250)` for LAN MP4s (or `500ms` for WAN) instead of Media3's `2500ms` default.
-- **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` (e.g., singleton `OkHttpClient` + `OkHttpDataSource.Factory`) with `VideoPlayerCache.createCachedDataSourceFactory(...)` and pass it to `prefetchCacheDataSourceFactory`.
+- **Enable shared LRU pre-caching:** Wrap your `DataSource.Factory` with `VideoPlayerCache.createCachedDataSourceFactory(...)` and pass it to `rememberVideoPlayerState(..., prefetchCacheDataSourceFactory = cachedFactory)`.
 - **Pre-load the queue once:** Call `exoPlayer.setMediaItems(queue)` + `prepare()` once and use `exoPlayer.seekTo(page, 0L)` on swipe rather than calling `setMediaItem` + `prepare()` on every swipe.
 - **High-bitrate / LAN MP4s:** Increase `VideoPlayerConfig.prefetchBytesPerVideo` to `4 MB`+ for 1080p/4K files and prefer `faststart` MP4s (`moov` atom at file start).
-- **Seamless video thumbnail posters:** Set `VideoItem.thumbnailUri` (with optional `thumbnailHeaders`) or pass your Coil/Glide composable via `thumbnailContent` (with `ContentScale.Fit`) — or rely on automatic frame-0 extraction (`extractVideoFrameThumbnails = true`). A `450ms` `loadingSpinnerDelayMs` keeps fast transitions spinner-free so the thumbnail comes alive seamlessly.
-- **Smooth `VideoListScreen` previews:** Supply both `thumbnailUri` and lightweight faststart `previewUri` clips when available, and pass your singleton `OkHttpDataSource.Factory` via `previewDataSourceFactory` so muted previews reuse auth headers, sockets, and the shared LRU disk cache.
+- **Smooth `VideoListScreen` previews & 25k grouped fast scroll:** Pass `previewDataSourceFactory` into `rememberVideoListState(...)` and populate `VideoListFastScroll.sections` from a single batched `per_page: 0` GraphQL query for instant Google Photos / Contacts-style grouped scrubbing.
 
 ## Library Structure
 
 | Module / File | Responsibility |
 | --- | --- |
-| `youtube-player/build.gradle.kts` | Android library module with `maven-publish` (JitPack / MavenLocal / Release AAR + sources JAR) |
-| `screen/VideoListScreen.kt` | YouTube Home-style video list/grid screen with toolbar/header/bottom/corner slots, pagination, pull-to-refresh & smooth single-preview engine |
-| `screen/SingleVideoPlayerScreen.kt` | Single-video player screen built on `components.VideoPlayer` with portrait header, details slot & fullscreen |
+| `youtube-player/build.gradle.kts` | Android library module (`namespace = "com.videoplayer"`, Kotlin `explicitApi()`, `maven-publish`) |
+| `screen/VideoListScreen.kt` | YouTube Home-style video list/grid screen with grouped holders, behind-grid preview engine, collapsible `headerSlot` & 25k fast scroll |
+| `screen/SingleVideoPlayerScreen.kt` | Single-video watch screen built on `components.VideoPlayer` |
 | `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `VideoShortsPager` built on `components.VideoPlayer` |
-| `components/VideoPlayer.kt` | Core reusable `VideoPlayer` & `VideoSurface` component (`ExoPlayer`, state, and URL overloads) |
-| `components/VideoPreviewPlayer.kt` | Single-instance muted `ExoPlayer` preview controller & center-focused candidate selector for smooth scrolling |
+| `components/VideoPlayer.kt` | Core canonical state-hoisted `VideoPlayer` & `VideoSurface` component |
+| `components/VideoPreviewPlayer.kt` | Single-instance muted `ExoPlayer` preview controller & center-focused candidate selector |
 | `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, behind-grid preview window, 4 corner overlays & bottom slot |
-| `components/VideoListFastScrollbar.kt` | Interactive right-edge draggable fast scrollbar with floating bubble & O(1) jumping for 25,000+ item lists |
+| `components/VideoListFastScrollbar.kt` | Photos/Contacts-style grouped & 25k-item fast scrollbar with right-edge landmark ticks & section haptics |
 | `components/VideoControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
 | `components/VideoSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
 | `components/VideoGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
 | `components/VideoSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
 | `components/VideoFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |
 | `components/VideoMiniPlayerContainer.kt` | Interactive swipe-down mini-player container with single mounted `PlayerView` |
-| `VideoListModels.kt` | `VideoListItem`, `VideoListConfig` & `VideoListScrollInfo` dedicated to `VideoListScreen` |
-| `VideoPlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl` (`500ms`), and background neighbor prefetcher |
+| `VideoListModels.kt` | `VideoListState`, `VideoListDefaults`, `VideoListConfig`, `VideoListColors`, `VideoListLayout`, `VideoListPagination`, `VideoListFastScroll`, `VideoListThumbnailOverlays`, `VideoListItem`, `VideoListScrollSection`, `VideoListScrollInfo` |
+| `VideoPlayerCache.kt` | Shared bounded LRU `SimpleCache`, fast-start `DefaultLoadControl`, and background neighbor prefetcher |
 | `VideoThumbnailLoader.kt` | 24 MB LRU RAM thumbnail cache, `thumbnailUri` decoder, neighbor prefetcher, and automatic frame-0 extractor |
-| `VideoPlayerColors.kt` | `VideoPlayerColors` & `VideoPlayerDefaults.colors(...)` theme tokens |
-| `VideoPlayerModels.kt` | `VideoItem`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `VideoPlayerConfig` |
+| `VideoPlayerColors.kt` | Binary-safe `VideoPlayerColors` & `VideoPlayerDefaults` (`colors`, `config`) |
+| `VideoPlayerModels.kt` | `VideoItem`, `VideoPlayerConfig`, `VideoPlayerCallbacks`, `VideoPlayerSlots`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption` |
 | `VideoPlayerState.kt` | `VideoPlayerState` telemetry & controls + `rememberVideoPlayerState` overloads |
-| `VideoPlayerSample.kt` | Reference samples for all integration patterns |
-| `src/test/.../VideoPlayerLogicTest.kt` | Unit tests for seek clamping, formatting, gestures, state transitions, prefetching, thumbnail caching, preview focus & pagination |
-| `docs/CONSUMER_GUIDE.md` | Consumer integration, caching, LAN MP4 & `VideoListScreen` performance best practices |
-| `docs/MIGRATION_ALPHA7_TO_ALPHA8.md` | Migration guide from `1.0.0-alpha7` to `1.0.0-alpha8` |
+| `src/test/.../VideoPlayerLogicTest.kt` | Unit tests for state, caching, preview focus, collapsible header, grouped fast-scroll sections, and binary-safe holders |
+| `docs/MIGRATION_ALPHA9_TO_ALPHA11.md` | Pre-beta migration guide (`1.0.0-alpha9` → `1.0.0-alpha11`) |
+| `docs/CONSUMER_GUIDE.md` | Consumer integration, caching, LAN MP4 & GraphQL 25k fast-scroll guide |
 | `docs/ROADMAP_V2.md` | Planned V2.0 improvements roadmap |

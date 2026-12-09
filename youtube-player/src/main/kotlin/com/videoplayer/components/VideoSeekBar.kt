@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -48,7 +48,7 @@ import kotlin.math.roundToInt
  * - Immediate tap-to-seek and smooth horizontal drag-to-scrub
  */
 @Composable
-fun VideoSeekBar(
+public fun VideoSeekBar(
     currentPositionMs: Long,
     bufferedPositionMs: Long,
     durationMs: Long,
@@ -224,7 +224,7 @@ fun VideoSeekBar(
  * Thin 2dp YouTube-style non-interactive progress strip used along the bottom edge of the mini-player.
  */
 @Composable
-fun VideoMiniProgressBar(
+public fun VideoMiniProgressBar(
     currentPositionMs: Long,
     bufferedPositionMs: Long,
     durationMs: Long,

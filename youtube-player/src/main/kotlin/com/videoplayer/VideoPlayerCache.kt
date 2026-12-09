@@ -1,4 +1,4 @@
-package com.youtubeplayer
+package com.videoplayer
 
 import android.content.Context
 import android.net.Uri
@@ -32,7 +32,7 @@ import java.io.IOException
  * [createFastStartLoadControl] directly to get sub-second startup on authenticated or custom streams.
  */
 @OptIn(UnstableApi::class)
-object VideoPlayerCache {
+public object VideoPlayerCache {
 
     private const val CACHE_DIR_NAME = "youtube_player_media_cache"
     private const val DEFAULT_MAX_CACHE_BYTES = 150L * 1024L * 1024L // 150 MB LRU
@@ -43,7 +43,7 @@ object VideoPlayerCache {
     /**
      * Returns the process-wide bounded LRU [SimpleCache] instance.
      */
-    fun getCache(
+    public fun getCache(
         context: Context,
         maxCacheBytes: Long = DEFAULT_MAX_CACHE_BYTES,
     ): Cache {
@@ -63,7 +63,7 @@ object VideoPlayerCache {
      * Wraps [upstreamFactory] (or Android's [DefaultDataSource.Factory] when null) with a shared
      * read-through [CacheDataSource.Factory] so prefetched video segments play immediately from disk.
      */
-    fun createCachedDataSourceFactory(
+    public fun createCachedDataSourceFactory(
         context: Context,
         upstreamFactory: DataSource.Factory? = null,
         maxCacheBytes: Long = DEFAULT_MAX_CACHE_BYTES,
@@ -84,7 +84,7 @@ object VideoPlayerCache {
      * lets playback begin almost immediately while retaining a generous steady-state buffer and
      * back-buffer for quick backward swipes.
      */
-    fun createFastStartLoadControl(
+    public fun createFastStartLoadControl(
         bufferForPlaybackMs: Int = 500,
         bufferForPlaybackAfterRebufferMs: Int = 1_500,
         minBufferMs: Int = 15_000,
@@ -114,12 +114,12 @@ object VideoPlayerCache {
      * Automatically skips local URIs, adaptive manifests (`.m3u8`/`.mpd`), and items already cached,
      * and cancels immediately when the coroutine scope changes (e.g. rapid user swiping).
      */
-    suspend fun prefetchPlaylistNeighbors(
+    public suspend fun prefetchPlaylistNeighbors(
         items: List<VideoItem>,
         currentIndex: Int,
         cacheDataSourceFactory: CacheDataSource.Factory,
         prefetchBytesPerVideo: Long = 2L * 1024L * 1024L,
-    ) = withContext(Dispatchers.IO) {
+    ): Unit = withContext(Dispatchers.IO) {
         if (items.size <= 1 || prefetchBytesPerVideo <= 0L) return@withContext
         val cache = cacheDataSourceFactory.cache ?: return@withContext
         val targetIndices = computePrefetchIndices(

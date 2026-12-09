@@ -1,4 +1,4 @@
-package com.youtubeplayer.screen
+package com.videoplayer.screen
 
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animate
@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
@@ -55,7 +54,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -71,26 +69,28 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.youtubeplayer.VideoListConfig
-import com.youtubeplayer.VideoListItem
-import com.youtubeplayer.VideoListScrollInfo
-import com.youtubeplayer.VideoListScrollSection
-import com.youtubeplayer.VideoListSectionJumpTarget
-import com.youtubeplayer.components.PreviewCandidate
-import com.youtubeplayer.components.ScrollSectionIndex
-import com.youtubeplayer.components.VideoListFastScrollbar
-import com.youtubeplayer.components.VideoListItemCard
-import com.youtubeplayer.components.VideoPreviewController
-import com.youtubeplayer.components.VideoSurface
-import com.youtubeplayer.components.buildScrollSectionIndex
-import com.youtubeplayer.components.computeVideoListScrollInfo
-import com.youtubeplayer.components.rememberVideoPreviewController
-import com.youtubeplayer.components.selectFocusedPreviewItemId
-import com.youtubeplayer.components.shouldTriggerLoadMore
-import com.youtubeplayer.components.shouldTriggerLoadPrevious
+import com.videoplayer.VideoListColors
+import com.videoplayer.VideoListDefaults
+import com.videoplayer.VideoListFastScroll
+import com.videoplayer.VideoListItem
+import com.videoplayer.VideoListLayout
+import com.videoplayer.VideoListPagination
+import com.videoplayer.VideoListScrollInfo
+import com.videoplayer.VideoListState
+import com.videoplayer.VideoListThumbnailOverlays
+import com.videoplayer.components.PreviewCandidate
+import com.videoplayer.components.ScrollSectionIndex
+import com.videoplayer.components.VideoListFastScrollbar
+import com.videoplayer.components.VideoListItemCard
+import com.videoplayer.components.VideoPreviewController
+import com.videoplayer.components.VideoSurface
+import com.videoplayer.components.buildScrollSectionIndex
+import com.videoplayer.components.computeVideoListScrollInfo
+import com.videoplayer.components.selectFocusedPreviewItemId
+import com.videoplayer.components.shouldTriggerLoadMore
+import com.videoplayer.components.shouldTriggerLoadPrevious
+import com.videoplayer.rememberVideoListState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -128,55 +128,35 @@ internal fun computeCollapsibleHeaderOffset(
  * - **Zero `AndroidView`s inside `LazyVerticalGrid` + 100% Native Touch/Scroll on Active Previews:**
  *   One single persistent `TextureView` ([VideoSurface]) is mounted **behind** the `LazyVerticalGrid`
  *   in an isolated scope. When frame 0 renders for the focused card, that card's opaque thumbnail
- *   fades out on the GPU draw layer (`graphicsLayer`) to reveal the live preview behind it — so
- *   **100% of taps, long-presses, scroll drags, pull-to-refresh gestures, and corner overlay buttons
- *   hit the card and grid directly** with zero `AndroidView` touch interception and zero mid-fling
- *   `clearVideoSurface()` stalls.
- * - **Photos / Contacts-Style Grouped & 25,000-Item GraphQL Fast Scroll:** Pass [scrollSections]
- *   (with exact per-group `count` from a batched `per_page: 0` GraphQL query for proportional
- *   Google Photos-style scrubbing, or `count = null` for Contacts-style uniform rail navigation),
- *   [totalItemCount], [indexOffset], and [onJumpToSection] / [onJumpToIndex] so scrubbing across
- *   25,000 items fires ONE GraphQL query on thumb release (with optional [onLoadPrevious] /
- *   [onLoadMore] for seamless bi-directional scrolling).
+ *   fades out on the GPU draw layer (`graphicsLayer`) to reveal the live preview behind it.
+ * - **Photos / Contacts-Style Grouped & 25,000-Item GraphQL Fast Scroll:** Configure [fastScroll]
+ *   ([VideoListFastScroll]) and [pagination] ([VideoListPagination]) so scrubbing across 25,000
+ *   items fires ONE GraphQL query on thumb release with optional bi-directional pagination.
  * - **Visible Scroll Info for Bottom Overlay:** [bottomOverlaySlot] receives a reactive
- *   [VideoListScrollInfo] with global indices (`currentVisibleItemIndex`, `firstVisibleItemIndex`,
- *   `lastVisibleItemIndex`, `totalItemCount`, `isScrolling`, `currentSection`) so consumers can
- *   display `"Dec 2025 • 12 of 25,000"`.
- * - **Pinned Toolbar & Flexible Slots:** [titleSlot], optional [navigationIcon], [fixedMenuSlot],
- *   [overflowMenuSlot], enter-always collapsible (or pinned) [headerSlot], 4 thumbnail corner
- *   overlays, [itemBottomSlot], optional custom [thumbnailContent], pagination, and pull-to-refresh.
+ *   [VideoListScrollInfo] (`currentVisibleItemIndex`, `firstVisibleItemIndex`, `lastVisibleItemIndex`,
+ *   `totalItemCount`, `isScrolling`, `currentSection`).
+ * - **Pinned Toolbar & Flexible Slots:** [titleSlot], [navigationIcon], [fixedMenuSlot],
+ *   [overflowMenuSlot], enter-always collapsible (or pinned) [headerSlot], [thumbnailOverlays],
+ *   [itemBottomSlot], optional custom [thumbnailContent], and pull-to-refresh.
+ *
+ * Construct [state] via [rememberVideoListState] (passing optional `previewDataSourceFactory` or
+ * `previewExoPlayer` there so this composable needs zero Media3 `@UnstableApi` opt-ins).
  */
-@OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun VideoListScreen(
+public fun VideoListScreen(
     items: List<VideoListItem>,
     onItemClick: (VideoListItem) -> Unit,
     modifier: Modifier = Modifier,
-    config: VideoListConfig = VideoListConfig(),
-    gridState: LazyGridState = rememberLazyGridState(),
-    previewExoPlayer: ExoPlayer? = null,
-    previewDataSourceFactory: DataSource.Factory? = null,
-    previewController: VideoPreviewController = rememberVideoPreviewController(
-        config = config,
-        externalExoPlayer = previewExoPlayer,
-        dataSourceFactory = previewDataSourceFactory,
-    ),
+    state: VideoListState = rememberVideoListState(),
+    colors: VideoListColors = VideoListDefaults.colors(),
+    layout: VideoListLayout = VideoListDefaults.layout(),
+    pagination: VideoListPagination = VideoListPagination(totalItemCount = items.size),
+    fastScroll: VideoListFastScroll = VideoListFastScroll(),
     thumbnailHeaders: Map<String, String> = emptyMap(),
     onItemLongClick: ((VideoListItem) -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: (() -> Unit)? = null,
-    totalItemCount: Int = items.size,
-    indexOffset: Int = 0,
-    isLoadingMore: Boolean = false,
-    hasMore: Boolean = false,
-    onLoadMore: (() -> Unit)? = null,
-    isLoadingPrevious: Boolean = false,
-    onLoadPrevious: (() -> Unit)? = null,
-    onJumpToIndex: ((targetIndex: Int) -> Unit)? = null,
-    scrollSections: List<VideoListScrollSection> = emptyList(),
-    itemSectionId: ((VideoListItem) -> String?)? = null,
-    onJumpToSection: ((VideoListSectionJumpTarget) -> Unit)? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     titleSlot: @Composable () -> Unit = {
         Text(
@@ -190,18 +170,31 @@ fun VideoListScreen(
     bottomOverlaySlot: (@Composable BoxScope.(scrollInfo: VideoListScrollInfo) -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
     thumbnailContent: (@Composable (item: VideoListItem, modifier: Modifier) -> Unit)? = null,
-    thumbnailTopStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
-    thumbnailTopEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
-    thumbnailBottomStartOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
-    thumbnailBottomEndOverlay: (@Composable BoxScope.(item: VideoListItem, isPreviewPlaying: Boolean) -> Unit)? = null,
+    thumbnailOverlays: VideoListThumbnailOverlays = VideoListThumbnailOverlays(),
     itemBottomSlot: (@Composable (item: VideoListItem) -> Unit)? = null,
-    fastScrollbarLabel: ((index: Int, item: VideoListItem?) -> String)? = null,
-    fastScrollbarThumbColor: Color? = null,
-    fastScrollbarActiveThumbColor: Color? = null,
-    contentPadding: PaddingValues? = null,
-    itemSpacing: Dp? = null,
-    thumbnailCornerRadius: Dp? = null,
 ) {
+    val config = state.config
+    val gridState = state.gridState
+    val previewController = state.previewController
+
+    val totalItemCount = pagination.totalItemCount
+    val indexOffset = pagination.indexOffset
+    val isLoadingMore = pagination.isLoadingMore
+    val hasMore = pagination.hasMore
+    val onLoadMore = pagination.onLoadMore
+    val isLoadingPrevious = pagination.isLoadingPrevious
+    val onLoadPrevious = pagination.onLoadPrevious
+
+    val scrollSections = fastScroll.sections
+    val itemSectionId = fastScroll.itemSectionId
+    val onJumpToIndex = fastScroll.onJumpToIndex
+    val onJumpToSection = fastScroll.onJumpToSection
+    val fastScrollbarLabel = fastScroll.labelProvider
+
+    val contentPadding = layout.contentPadding
+    val itemSpacing = layout.itemSpacing
+    val thumbnailCornerRadius = layout.thumbnailCornerRadius
+
     val columns = config.columns.coerceAtLeast(1)
     val safeIndexOffset = indexOffset.coerceAtLeast(0)
     val scrollSectionIndex = remember(scrollSections, config.sectionDistribution, totalItemCount, items.size, safeIndexOffset) {
@@ -504,7 +497,7 @@ fun VideoListScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = colors.containerColor,
         topBar = {
             TopAppBar(
                 title = titleSlot,
@@ -529,10 +522,10 @@ fun VideoListScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = colors.topBarContainerColor,
+                    titleContentColor = colors.topBarContentColor,
+                    actionIconContentColor = colors.topBarContentColor,
+                    navigationIconContentColor = colors.topBarContentColor,
                 ),
             )
         },
@@ -544,7 +537,13 @@ fun VideoListScreen(
         ) {
             // Optional pinned header directly below the pinned toolbar.
             if (config.pinHeader && headerSlot != null) {
-                headerSlot()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.headerContainerColor),
+                ) {
+                    headerSlot()
+                }
             }
 
             Box(
@@ -682,10 +681,10 @@ fun VideoListScreen(
                                         thumbnailHeaders = thumbnailHeaders,
                                         extractPreviewFrameFallback = config.extractPreviewFrameFallback,
                                         thumbnailContent = thumbnailContent,
-                                        topStartOverlay = thumbnailTopStartOverlay,
-                                        topEndOverlay = thumbnailTopEndOverlay,
-                                        bottomStartOverlay = thumbnailBottomStartOverlay,
-                                        bottomEndOverlay = thumbnailBottomEndOverlay,
+                                        topStartOverlay = thumbnailOverlays.topStart,
+                                        topEndOverlay = thumbnailOverlays.topEnd,
+                                        bottomStartOverlay = thumbnailOverlays.bottomStart,
+                                        bottomEndOverlay = thumbnailOverlays.bottomEnd,
                                         bottomContent = itemBottomSlot,
                                     )
                                 }
@@ -729,7 +728,7 @@ fun VideoListScreen(
                                             headerOffsetPx = headerOffsetPx.coerceIn(-h, 0f)
                                         }
                                     }
-                                    .background(MaterialTheme.colorScheme.surface),
+                                    .background(colors.headerContainerColor),
                             ) {
                                 headerSlot()
                             }
@@ -782,10 +781,8 @@ fun VideoListScreen(
                         enableSectionHaptics = config.enableFastScrollbarSectionHaptics,
                         itemSectionId = itemSectionId,
                         onJumpToSection = onJumpToSection,
-                        thumbColor = fastScrollbarThumbColor
-                            ?: MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                        activeThumbColor = fastScrollbarActiveThumbColor
-                            ?: MaterialTheme.colorScheme.primary,
+                        thumbColor = colors.scrollbarThumbColor,
+                        activeThumbColor = colors.scrollbarActiveThumbColor,
                         bubbleLabelProvider = fastScrollbarLabel,
                         modifier = Modifier.align(Alignment.CenterEnd),
                     )

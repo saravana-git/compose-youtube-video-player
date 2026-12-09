@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.youtubeplayer"
+    namespace = "com.videoplayer"
     compileSdk = 35
 
     defaultConfig {
@@ -40,6 +40,10 @@ android {
     }
 }
 
+kotlin {
+    explicitApi()
+}
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2025.02.00")
     api(composeBom)
@@ -67,7 +71,7 @@ afterEvaluate {
             register<MavenPublication>("release") {
                 groupId = project.findProperty("GROUP_ID")?.toString() ?: "com.github.saravana-git"
                 artifactId = project.findProperty("ARTIFACT_ID")?.toString() ?: "compose-youtube-video-player"
-                version = project.findProperty("VERSION")?.toString() ?: "1.0.0-alpha9"
+                version = project.findProperty("VERSION")?.toString() ?: "1.0.0-alpha11"
 
                 from(components["release"])
 

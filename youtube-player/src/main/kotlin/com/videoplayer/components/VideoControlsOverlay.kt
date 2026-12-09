@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -68,7 +68,7 @@ import kotlinx.coroutines.delay
  *   and custom themed [VideoSeekBar]
  */
 @Composable
-fun VideoControlsOverlay(
+public fun VideoControlsOverlay(
     state: VideoPlayerState,
     modifier: Modifier = Modifier,
     title: String? = null,

@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -79,7 +79,7 @@ internal data class DoubleTapSeekState(
  * - When [enableDoubleTapSeek] is true, double tap on left/right seeks ±[seekStepMs] with ripple & chevrons
  */
 @Composable
-fun VideoGestureOverlay(
+public fun VideoGestureOverlay(
     onSingleTap: () -> Unit,
     onDoubleTapSeek: (SeekDirection, Long) -> Unit,
     modifier: Modifier = Modifier,

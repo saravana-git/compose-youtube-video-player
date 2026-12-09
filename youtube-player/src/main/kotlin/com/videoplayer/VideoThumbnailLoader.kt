@@ -1,4 +1,4 @@
-package com.youtubeplayer
+package com.videoplayer
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -34,10 +34,10 @@ import java.net.URL
  *    is not provided, so swiping between raw MP4 videos still previews the real opening frame.
  *
  * Host apps already using Coil/Glide with custom auth can alternatively pass a `thumbnailContent`
- * composable slot directly to [com.youtubeplayer.screen.SingleVideoPlayerScreen],
- * [com.youtubeplayer.screen.MultipleVideoPlayerScreen], or [com.youtubeplayer.screen.VideoShortsPager].
+ * composable slot directly to [com.videoplayer.screen.SingleVideoPlayerScreen],
+ * [com.videoplayer.screen.MultipleVideoPlayerScreen], or [com.videoplayer.screen.VideoShortsPager].
  */
-object VideoThumbnailCache {
+public object VideoThumbnailCache {
 
     private const val MAX_CACHE_KB = 24 * 1024 // 24 MB bounded RAM cache
     private const val MAX_DIMENSION_FULLSCREEN_PX = 1080
@@ -69,30 +69,30 @@ object VideoThumbnailCache {
             ?: ""
     }
 
-    fun getCached(item: VideoItem): ImageBitmap? =
+    public fun getCached(item: VideoItem): ImageBitmap? =
         cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
 
-    fun getCached(item: VideoListItem): ImageBitmap? =
+    public fun getCached(item: VideoListItem): ImageBitmap? =
         cacheKey(item).takeIf { it.isNotEmpty() }?.let { memoryCache.get(it) }
 
-    fun putCached(item: VideoItem, bitmap: ImageBitmap) {
+    public fun putCached(item: VideoItem, bitmap: ImageBitmap) {
         val key = cacheKey(item)
         if (key.isNotEmpty()) memoryCache.put(key, bitmap)
     }
 
-    fun putCached(item: VideoListItem, bitmap: ImageBitmap) {
+    public fun putCached(item: VideoListItem, bitmap: ImageBitmap) {
         val key = cacheKey(item)
         if (key.isNotEmpty()) memoryCache.put(key, bitmap)
     }
 
-    fun clear() {
+    public fun clear() {
         memoryCache.evictAll()
     }
 
     /**
      * Loads and caches a thumbnail for [item] on [Dispatchers.IO].
      */
-    suspend fun loadThumbnail(
+    public suspend fun loadThumbnail(
         context: Context,
         item: VideoItem,
         headers: Map<String, String> = emptyMap(),
@@ -109,7 +109,7 @@ object VideoThumbnailCache {
     /**
      * Loads and caches a list-sized (`640px` max) thumbnail for a [VideoListItem] on [Dispatchers.IO].
      */
-    suspend fun loadThumbnail(
+    public suspend fun loadThumbnail(
         context: Context,
         item: VideoListItem,
         headers: Map<String, String> = emptyMap(),
@@ -127,7 +127,7 @@ object VideoThumbnailCache {
      * Loads and caches a thumbnail image from [thumbnailUri] (or extracts frame 0 from
      * [fallbackMediaUri] when [extractVideoFrameFallback] is enabled).
      */
-    suspend fun loadThumbnail(
+    public suspend fun loadThumbnail(
         context: Context,
         thumbnailUri: String?,
         fallbackMediaUri: String? = null,
@@ -167,13 +167,13 @@ object VideoThumbnailCache {
      * Prefetches thumbnails for neighboring playlist videos (`+1`, `+2`, `-1`) into RAM so
      * the incoming page already displays its real video poster before the user swipes.
      */
-    suspend fun prefetchNeighborThumbnails(
+    public suspend fun prefetchNeighborThumbnails(
         context: Context,
         items: List<VideoItem>,
         currentIndex: Int,
         headers: Map<String, String> = emptyMap(),
         extractVideoFrameFallback: Boolean = true,
-    ) = withContext(Dispatchers.IO) {
+    ): Unit = withContext(Dispatchers.IO) {
         if (items.isEmpty()) return@withContext
         val indices = listOf(currentIndex) + computePrefetchIndices(
             currentIndex = currentIndex,

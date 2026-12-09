@@ -1,4 +1,4 @@
-package com.youtubeplayer.screen
+package com.videoplayer.screen
 
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -12,11 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -66,22 +64,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.exoplayer.ExoPlayer
-import com.youtubeplayer.CaptionTrackOption
-import com.youtubeplayer.FullscreenOrientation
-import com.youtubeplayer.VideoQualityOption
-import com.youtubeplayer.VideoPlayerCache
-import com.youtubeplayer.VideoPlayerColors
-import com.youtubeplayer.VideoPlayerConfig
-import com.youtubeplayer.VideoPlayerDefaults
-import com.youtubeplayer.VideoPlayerState
-import com.youtubeplayer.VideoThumbnailCache
-import com.youtubeplayer.VideoItem
-import com.youtubeplayer.components.VideoPlayer
-import com.youtubeplayer.components.VideoFullscreenEffect
-import com.youtubeplayer.rememberVideoPlayerState
-import com.youtubeplayer.rememberVideoThumbnail
+import com.videoplayer.FullscreenOrientation
+import com.videoplayer.VideoItem
+import com.videoplayer.VideoPlayerCache
+import com.videoplayer.VideoPlayerCallbacks
+import com.videoplayer.VideoPlayerColors
+import com.videoplayer.VideoPlayerDefaults
+import com.videoplayer.VideoPlayerSlots
+import com.videoplayer.VideoPlayerState
+import com.videoplayer.VideoThumbnailCache
+import com.videoplayer.components.VideoFullscreenEffect
+import com.videoplayer.components.VideoPlayer
+import com.videoplayer.rememberVideoThumbnail
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -93,47 +87,38 @@ import kotlinx.coroutines.launch
  *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
  * - **Fullscreen mode:** Transitions into a full-bleed [VerticalPager] ([VideoShortsPager]) backed by
  *   [VideoPlayer] so users can swipe **up** for the next video and **down** for the previous video while
- *   seeing the real thumbnail poster of the next/previous video seamlessly come alive into playback
- *   (no jarring instant spinner).
+ *   seeing the real thumbnail poster of the next/previous video seamlessly come alive into playback.
+ *
+ * Create [state] via [com.videoplayer.rememberVideoPlayerState] (optionally supplying
+ * `prefetchCacheDataSourceFactory` there so this screen stays free of `@UnstableApi` opt-ins).
  */
-@OptIn(UnstableApi::class)
 @Composable
-fun MultipleVideoPlayerScreen(
-    playlist: List<VideoItem>,
+public fun MultipleVideoPlayerScreen(
+    state: VideoPlayerState,
     modifier: Modifier = Modifier,
+    items: List<VideoItem> = state.playlist,
     playlistTitle: String = "Current Playlist",
-    initialIndex: Int = 0,
-    config: VideoPlayerConfig = VideoPlayerConfig(),
     colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
-    playerState: VideoPlayerState = rememberVideoPlayerState(
-        items = playlist,
-        initialIndex = initialIndex,
-        config = config,
-    ),
     fullscreenOrientation: FullscreenOrientation = FullscreenOrientation.UNSPECIFIED,
     enableFullscreenHandling: Boolean = true,
-    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     thumbnailHeaders: Map<String, String> = emptyMap(),
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    topBarActions: (@Composable RowScope.() -> Unit)? = null,
-    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
-    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    callbacks: VideoPlayerCallbacks = VideoPlayerCallbacks(),
+    slots: VideoPlayerSlots = VideoPlayerSlots(),
     thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    itemSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
-    val items = playerState.playlist.ifEmpty { playlist }
+    val resolvedItems = items.ifEmpty { state.playlist }
 
     if (enableFullscreenHandling) {
         VideoFullscreenEffect(
-            isFullscreen = playerState.isFullscreen,
-            onExitFullscreen = { playerState.exitFullscreen() },
+            isFullscreen = state.isFullscreen,
+            onExitFullscreen = { state.exitFullscreen() },
             orientation = fullscreenOrientation,
         )
     }
 
-    if (items.isEmpty()) {
+    if (resolvedItems.isEmpty()) {
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -149,144 +134,89 @@ fun MultipleVideoPlayerScreen(
         return
     }
 
-    if (playerState.isFullscreen) {
+    if (state.isFullscreen) {
         VideoShortsPager(
-            items = items,
-            playerState = playerState,
-            colors = colors,
+            state = state,
             modifier = modifier,
-            prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
+            items = resolvedItems,
+            colors = colors,
             thumbnailHeaders = thumbnailHeaders,
-            onExitFullscreen = { playerState.exitFullscreen() },
-            onQualitySelected = onQualitySelected,
-            onCaptionSelected = onCaptionSelected,
-            topBarActions = topBarActions,
-            bottomBarActions = bottomBarActions,
-            videoOverlay = videoOverlay,
+            onExitFullscreen = { state.exitFullscreen() },
+            callbacks = callbacks,
+            slots = slots,
             thumbnailContent = thumbnailContent,
             fullscreenPreviewContent = fullscreenPreviewContent,
-            videoSurfaceOverride = videoSurfaceOverride,
+            itemSurfaceOverride = itemSurfaceOverride,
         )
     } else {
         PortraitPlaylistLayout(
-            items = items,
+            items = resolvedItems,
             playlistTitle = playlistTitle,
-            playerState = playerState,
+            playerState = state,
             colors = colors,
             thumbnailHeaders = thumbnailHeaders,
             modifier = modifier,
-            onQualitySelected = onQualitySelected,
-            onCaptionSelected = onCaptionSelected,
-            topBarActions = topBarActions,
-            bottomBarActions = bottomBarActions,
-            videoOverlay = videoOverlay,
+            callbacks = callbacks,
+            slots = slots,
             thumbnailContent = thumbnailContent,
-            videoSurfaceOverride = videoSurfaceOverride,
+            itemSurfaceOverride = itemSurfaceOverride,
         )
     }
 }
 
 /**
- * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by an externally supplied [ExoPlayer].
+ * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by [VideoPlayerState].
  *
  * Displays the real thumbnail poster of each adjacent video (via [thumbnailContent],
  * [VideoItem.thumbnailUri], or automatic frame-0 extraction) and delays the loading spinner
- * by [VideoPlayerConfig.loadingSpinnerDelayMs] so short decode transitions feel seamless.
+ * by [com.videoplayer.VideoPlayerConfig.loadingSpinnerDelayMs] so short decode transitions feel seamless.
  */
-@OptIn(UnstableApi::class)
 @Composable
-fun VideoShortsPager(
-    exoPlayer: ExoPlayer,
-    items: List<VideoItem>,
+public fun VideoShortsPager(
+    state: VideoPlayerState,
     modifier: Modifier = Modifier,
-    config: VideoPlayerConfig = VideoPlayerConfig(),
-    playerState: VideoPlayerState = rememberVideoPlayerState(exoPlayer = exoPlayer, config = config),
+    items: List<VideoItem> = state.playlist,
     colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
-    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
     thumbnailHeaders: Map<String, String> = emptyMap(),
     onPageChanged: ((Int) -> Unit)? = null,
     onExitFullscreen: (() -> Unit)? = null,
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    topBarActions: (@Composable RowScope.() -> Unit)? = null,
-    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
-    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    callbacks: VideoPlayerCallbacks = VideoPlayerCallbacks(),
+    slots: VideoPlayerSlots = VideoPlayerSlots(),
     thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
     fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    itemSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
-    VideoShortsPager(
-        items = items,
-        playerState = playerState,
-        colors = colors,
-        modifier = modifier,
-        prefetchCacheDataSourceFactory = prefetchCacheDataSourceFactory,
-        thumbnailHeaders = thumbnailHeaders,
-        onPageChanged = onPageChanged,
-        onExitFullscreen = onExitFullscreen,
-        onQualitySelected = onQualitySelected,
-        onCaptionSelected = onCaptionSelected,
-        topBarActions = topBarActions,
-        bottomBarActions = bottomBarActions,
-        videoOverlay = videoOverlay,
-        thumbnailContent = thumbnailContent,
-        fullscreenPreviewContent = fullscreenPreviewContent,
-        videoSurfaceOverride = videoSurfaceOverride,
-    )
-}
-
-@OptIn(UnstableApi::class)
-@Composable
-internal fun VideoShortsPager(
-    items: List<VideoItem>,
-    playerState: VideoPlayerState,
-    modifier: Modifier = Modifier,
-    colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
-    initialPageOffsetFraction: Float = 0f,
-    prefetchCacheDataSourceFactory: CacheDataSource.Factory? = null,
-    thumbnailHeaders: Map<String, String> = emptyMap(),
-    onPageChanged: ((Int) -> Unit)? = null,
-    onExitFullscreen: (() -> Unit)? = null,
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    topBarActions: (@Composable RowScope.() -> Unit)? = null,
-    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
-    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
-    thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    fullscreenPreviewContent: (@Composable (item: VideoItem, index: Int, total: Int, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
-) {
-    if (items.isEmpty()) return
+    val resolvedItems = items.ifEmpty { state.playlist }
+    if (resolvedItems.isEmpty()) return
 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val safeInitialPage = playerState.currentIndex.coerceIn(0, items.lastIndex)
+    val safeInitialPage = state.currentIndex.coerceIn(0, resolvedItems.lastIndex)
     val pagerState = rememberPagerState(
         initialPage = safeInitialPage,
-        initialPageOffsetFraction = initialPageOffsetFraction,
-        pageCount = { items.size },
+        pageCount = { resolvedItems.size },
     )
     val isDragged by pagerState.interactionSource.collectIsDraggedAsState()
 
     fun commitPageSwitch(targetIndex: Int) {
-        if (targetIndex in items.indices && targetIndex != playerState.currentIndex) {
+        if (targetIndex in resolvedItems.indices && targetIndex != state.currentIndex) {
             if (onPageChanged != null) {
-                playerState.markTransitionToIndex(targetIndex)
+                state.markTransitionToIndex(targetIndex)
                 onPageChanged(targetIndex)
             } else {
-                playerState.playItemAt(targetIndex)
+                state.playItemAt(targetIndex)
             }
         }
     }
 
     LaunchedEffect(pagerState.isScrollInProgress) {
-        if (pagerState.isScrollInProgress && playerState.areControlsVisible) {
-            playerState.hideControls()
+        if (pagerState.isScrollInProgress && state.areControlsVisible) {
+            state.hideControls()
         }
     }
 
     // Commit immediately on finger-up using targetPage so seeking & decoding overlap with the fling.
-    LaunchedEffect(pagerState, items.size, isDragged) {
+    LaunchedEffect(pagerState, resolvedItems.size, isDragged) {
         if (!isDragged) {
             snapshotFlow { pagerState.targetPage }
                 .distinctUntilChanged()
@@ -297,7 +227,7 @@ internal fun VideoShortsPager(
     }
 
     // Fallback sync on settledPage for programmatic or edge-case settles.
-    LaunchedEffect(pagerState, items.size) {
+    LaunchedEffect(pagerState, resolvedItems.size) {
         snapshotFlow { pagerState.settledPage }
             .distinctUntilChanged()
             .collect { settledPage ->
@@ -305,50 +235,34 @@ internal fun VideoShortsPager(
             }
     }
 
-    LaunchedEffect(playerState.currentIndex, items.size) {
-        val target = playerState.currentIndex.coerceIn(0, items.lastIndex)
+    LaunchedEffect(state.currentIndex, resolvedItems.size) {
+        val target = state.currentIndex.coerceIn(0, resolvedItems.lastIndex)
         if (pagerState.currentPage != target && !pagerState.isScrollInProgress) {
             pagerState.animateScrollToPage(target)
         }
     }
 
-    // Background prefetch of adjacent video bytes when external ExoPlayer supplies a CacheDataSource.Factory.
-    LaunchedEffect(
-        prefetchCacheDataSourceFactory,
-        items,
-        playerState.currentIndex,
-        playerState.config.enablePreCaching,
-        playerState.config.prefetchBytesPerVideo,
-    ) {
-        val factory = prefetchCacheDataSourceFactory ?: return@LaunchedEffect
-        if (!playerState.config.enablePreCaching || items.size <= 1) return@LaunchedEffect
-        delay(200L)
-        VideoPlayerCache.prefetchPlaylistNeighbors(
-            items = items,
-            currentIndex = playerState.currentIndex,
-            cacheDataSourceFactory = factory,
-            prefetchBytesPerVideo = playerState.config.prefetchBytesPerVideo,
-        )
-    }
+    // Background prefetch of adjacent video bytes when state supplies a CacheDataSource.Factory.
+    PrefetchPlaylistNeighborsEffect(state = state, items = resolvedItems)
 
     // Background prefetch of adjacent video thumbnails into RAM so the next video's poster is
     // already visible before the user even starts swiping.
     LaunchedEffect(
-        items,
-        playerState.currentIndex,
+        resolvedItems,
+        state.currentIndex,
         thumbnailHeaders,
-        playerState.config.extractVideoFrameThumbnails,
+        state.config.extractVideoFrameThumbnails,
         thumbnailContent == null && fullscreenPreviewContent == null,
     ) {
-        if (thumbnailContent != null || fullscreenPreviewContent != null || videoSurfaceOverride != null) {
+        if (thumbnailContent != null || fullscreenPreviewContent != null || itemSurfaceOverride != null) {
             return@LaunchedEffect
         }
         VideoThumbnailCache.prefetchNeighborThumbnails(
             context = context.applicationContext,
-            items = items,
-            currentIndex = playerState.currentIndex,
+            items = resolvedItems,
+            currentIndex = state.currentIndex,
             headers = thumbnailHeaders,
-            extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+            extractVideoFrameFallback = state.config.extractVideoFrameThumbnails,
         )
     }
 
@@ -362,55 +276,53 @@ internal fun VideoShortsPager(
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
-            val item = items[page]
-            val isActivePlayerPage = page == playerState.currentIndex && !playerState.awaitingMediaTransition
+            val item = resolvedItems[page]
+            val isActivePlayerPage = page == state.currentIndex && !state.awaitingMediaTransition
 
             if (isActivePlayerPage) {
                 Box(modifier = Modifier.fillMaxSize()) {
+                    val effectiveSlots = if (itemSurfaceOverride != null) {
+                        slots.copy(videoSurfaceOverride = { mod -> itemSurfaceOverride(item, mod) })
+                    } else {
+                        slots
+                    }
                     VideoPlayer(
-                        exoPlayer = playerState.exoPlayer,
+                        state = state,
+                        modifier = Modifier.fillMaxSize(),
                         title = item.title,
                         subtitle = item.subtitle,
-                        modifier = Modifier.fillMaxSize(),
-                        config = playerState.config,
-                        playerState = playerState,
                         colors = colors,
                         currentIndex = page,
-                        queueSize = items.size,
+                        queueSize = resolvedItems.size,
                         isFullscreen = true,
-                        onPrevious = if (page > 0) {
-                            { scope.launch { pagerState.animateScrollToPage(page - 1) } }
-                        } else {
-                            null
-                        },
-                        onNext = if (page < items.lastIndex) {
-                            { scope.launch { pagerState.animateScrollToPage(page + 1) } }
-                        } else {
-                            null
-                        },
-                        onToggleFullscreen = {
-                            onExitFullscreen?.invoke() ?: playerState.exitFullscreen()
-                        },
-                        onBack = onExitFullscreen ?: { playerState.exitFullscreen() },
-                        topBarActions = topBarActions,
-                        bottomBarActions = bottomBarActions,
-                        videoOverlay = videoOverlay,
-                        onQualitySelected = onQualitySelected,
-                        onCaptionSelected = onCaptionSelected,
                         enableFullscreenHandling = false,
                         enableGestures = true,
                         enableSwipeFullscreen = false,
                         showControlsOverlay = !pagerState.isScrollInProgress,
-                        videoSurfaceOverride = videoSurfaceOverride?.let { override ->
-                            { mod -> override(item, mod) }
-                        },
+                        callbacks = callbacks.copy(
+                            onPrevious = if (page > 0) {
+                                { scope.launch { pagerState.animateScrollToPage(page - 1) } }
+                            } else {
+                                null
+                            },
+                            onNext = if (page < resolvedItems.lastIndex) {
+                                { scope.launch { pagerState.animateScrollToPage(page + 1) } }
+                            } else {
+                                null
+                            },
+                            onToggleFullscreen = {
+                                onExitFullscreen?.invoke() ?: state.exitFullscreen()
+                            },
+                            onBack = onExitFullscreen ?: { state.exitFullscreen() },
+                        ),
+                        slots = effectiveSlots,
                     )
 
                     // Seamless YouTube-style thumbnail poster covering the surface until frame 0
                     // renders — with NO spinner for the first `loadingSpinnerDelayMs` (450ms) so
                     // fast switches simply bring the thumbnail to life without feeling laggy.
                     AnimatedVisibility(
-                        visible = videoSurfaceOverride == null && !playerState.isFirstFrameRendered,
+                        visible = effectiveSlots.videoSurfaceOverride == null && !state.isFirstFrameRendered,
                         enter = EnterTransition.None,
                         exit = fadeOut(tween(120)),
                         modifier = Modifier.fillMaxSize(),
@@ -418,12 +330,12 @@ internal fun VideoShortsPager(
                         FullscreenShortsPosterCover(
                             item = item,
                             index = page,
-                            total = items.size,
+                            total = resolvedItems.size,
                             isNext = true,
                             isLoading = true,
-                            spinnerDelayMs = playerState.config.loadingSpinnerDelayMs,
+                            spinnerDelayMs = state.config.loadingSpinnerDelayMs,
                             thumbnailHeaders = thumbnailHeaders,
-                            extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                            extractVideoFrameFallback = state.config.extractVideoFrameThumbnails,
                             thumbnailContent = thumbnailContent,
                             fullscreenPreviewContent = fullscreenPreviewContent,
                             modifier = Modifier.fillMaxSize(),
@@ -434,12 +346,12 @@ internal fun VideoShortsPager(
                 FullscreenShortsPosterCover(
                     item = item,
                     index = page,
-                    total = items.size,
-                    isNext = page > playerState.currentIndex,
-                    isLoading = page == playerState.currentIndex && playerState.awaitingMediaTransition,
-                    spinnerDelayMs = playerState.config.loadingSpinnerDelayMs,
+                    total = resolvedItems.size,
+                    isNext = page > state.currentIndex,
+                    isLoading = page == state.currentIndex && state.awaitingMediaTransition,
+                    spinnerDelayMs = state.config.loadingSpinnerDelayMs,
                     thumbnailHeaders = thumbnailHeaders,
-                    extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                    extractVideoFrameFallback = state.config.extractVideoFrameThumbnails,
                     thumbnailContent = thumbnailContent,
                     fullscreenPreviewContent = fullscreenPreviewContent,
                     modifier = Modifier.fillMaxSize(),
@@ -447,7 +359,7 @@ internal fun VideoShortsPager(
             }
         }
 
-        val showIndicator = items.size > 1 && (playerState.areControlsVisible || pagerState.isScrollInProgress)
+        val showIndicator = resolvedItems.size > 1 && (state.areControlsVisible || pagerState.isScrollInProgress)
         AnimatedVisibility(
             visible = showIndicator,
             enter = fadeIn(tween(150)),
@@ -458,10 +370,35 @@ internal fun VideoShortsPager(
         ) {
             ShortsVerticalPageIndicator(
                 currentIndex = pagerState.currentPage,
-                totalCount = items.size,
+                totalCount = resolvedItems.size,
                 accentColor = colors.accentColor,
             )
         }
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun PrefetchPlaylistNeighborsEffect(
+    state: VideoPlayerState,
+    items: List<VideoItem>,
+) {
+    LaunchedEffect(
+        state.prefetchCacheDataSourceFactory,
+        items,
+        state.currentIndex,
+        state.config.enablePreCaching,
+        state.config.prefetchBytesPerVideo,
+    ) {
+        val factory = state.prefetchCacheDataSourceFactory ?: return@LaunchedEffect
+        if (!state.config.enablePreCaching || items.size <= 1) return@LaunchedEffect
+        delay(200L)
+        VideoPlayerCache.prefetchPlaylistNeighbors(
+            items = items,
+            currentIndex = state.currentIndex,
+            cacheDataSourceFactory = factory,
+            prefetchBytesPerVideo = state.config.prefetchBytesPerVideo,
+        )
     }
 }
 
@@ -562,13 +499,10 @@ private fun PortraitPlaylistLayout(
     colors: VideoPlayerColors,
     thumbnailHeaders: Map<String, String>,
     modifier: Modifier = Modifier,
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    topBarActions: (@Composable RowScope.() -> Unit)? = null,
-    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
-    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    callbacks: VideoPlayerCallbacks = VideoPlayerCallbacks(),
+    slots: VideoPlayerSlots = VideoPlayerSlots(),
     thumbnailContent: (@Composable (item: VideoItem, isCurrent: Boolean, modifier: Modifier) -> Unit)? = null,
-    videoSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
+    itemSurfaceOverride: (@Composable (item: VideoItem, modifier: Modifier) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState(
         initialFirstVisibleItemIndex = playerState.currentIndex.coerceIn(0, items.lastIndex),
@@ -587,6 +521,34 @@ private fun PortraitPlaylistLayout(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
+        val posterSlot: @Composable (Modifier) -> Unit = slots.posterContent ?: { posterModifier ->
+            if (thumbnailContent != null) {
+                thumbnailContent(currentItem, true, posterModifier.background(Color.Black))
+            } else {
+                val bmp = rememberVideoThumbnail(
+                    item = currentItem,
+                    headers = thumbnailHeaders,
+                    extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
+                )
+                Box(modifier = posterModifier.background(Color.Black)) {
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = currentItem.title,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+        }
+        val effectiveSlots = slots.copy(
+            posterContent = posterSlot,
+            videoSurfaceOverride = itemSurfaceOverride?.let { override ->
+                { mod -> override(currentItem, mod) }
+            } ?: slots.videoSurfaceOverride,
+        )
+
         VideoPlayer(
             state = playerState,
             modifier = Modifier
@@ -597,35 +559,8 @@ private fun PortraitPlaylistLayout(
             colors = colors,
             enableFullscreenHandling = false,
             enableSwipeFullscreen = playerState.config.enableVerticalSwipe,
-            onQualitySelected = onQualitySelected,
-            onCaptionSelected = onCaptionSelected,
-            topBarActions = topBarActions,
-            bottomBarActions = bottomBarActions,
-            videoOverlay = videoOverlay,
-            posterContent = { posterModifier ->
-                if (thumbnailContent != null) {
-                    thumbnailContent(currentItem, true, posterModifier.background(Color.Black))
-                } else {
-                    val bmp = rememberVideoThumbnail(
-                        item = currentItem,
-                        headers = thumbnailHeaders,
-                        extractVideoFrameFallback = playerState.config.extractVideoFrameThumbnails,
-                    )
-                    Box(modifier = posterModifier.background(Color.Black)) {
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp,
-                                contentDescription = currentItem.title,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-            },
-            videoSurfaceOverride = videoSurfaceOverride?.let { override ->
-                { mod -> override(currentItem, mod) }
-            },
+            callbacks = callbacks,
+            slots = effectiveSlots,
         )
 
         Column(

@@ -1,6 +1,6 @@
-package com.youtubeplayer.components
+package com.videoplayer.components
 
-import com.youtubeplayer.*
+import com.videoplayer.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -68,7 +68,7 @@ import kotlin.math.roundToInt
 /**
  * Display state of the expandable/collapsible YouTube mini-player container.
  */
-enum class MiniPlayerMode {
+public enum class MiniPlayerMode {
     EXPANDED,
     MINI,
     HIDDEN,
@@ -85,25 +85,26 @@ private enum class ContainerVerticalDragMode {
  * State holder driving YouTube's swipe-down-to-mini-player transition.
  */
 @Stable
-class VideoMiniPlayerState(
+public class VideoMiniPlayerState(
     initialMode: MiniPlayerMode = MiniPlayerMode.EXPANDED,
     private val scope: CoroutineScope,
 ) {
-    var mode: MiniPlayerMode by mutableStateOf(initialMode)
+    public var mode: MiniPlayerMode by mutableStateOf(initialMode)
         private set
 
-    val collapseProgress = Animatable(if (initialMode == MiniPlayerMode.MINI) 1f else 0f)
+    public val collapseProgress: Animatable<Float, androidx.compose.animation.core.AnimationVector1D> =
+        Animatable(if (initialMode == MiniPlayerMode.MINI) 1f else 0f)
 
-    val isVisible: Boolean
+    public val isVisible: Boolean
         get() = mode != MiniPlayerMode.HIDDEN
 
-    val isExpanded: Boolean
+    public val isExpanded: Boolean
         get() = mode == MiniPlayerMode.EXPANDED
 
-    val isMini: Boolean
+    public val isMini: Boolean
         get() = mode == MiniPlayerMode.MINI
 
-    fun expand() {
+    public fun expand() {
         mode = MiniPlayerMode.EXPANDED
         scope.launch {
             collapseProgress.animateTo(
@@ -116,7 +117,7 @@ class VideoMiniPlayerState(
         }
     }
 
-    fun collapse() {
+    public fun collapse() {
         if (mode == MiniPlayerMode.HIDDEN) return
         mode = MiniPlayerMode.MINI
         scope.launch {
@@ -130,11 +131,11 @@ class VideoMiniPlayerState(
         }
     }
 
-    fun dismiss() {
+    public fun dismiss() {
         mode = MiniPlayerMode.HIDDEN
     }
 
-    fun showExpanded() {
+    public fun showExpanded() {
         mode = MiniPlayerMode.EXPANDED
         scope.launch {
             collapseProgress.animateTo(
@@ -164,7 +165,7 @@ class VideoMiniPlayerState(
 }
 
 @Composable
-fun rememberVideoMiniPlayerState(
+public fun rememberVideoMiniPlayerState(
     initialMode: MiniPlayerMode = MiniPlayerMode.EXPANDED,
 ): VideoMiniPlayerState {
     val scope = rememberCoroutineScope()
@@ -184,20 +185,15 @@ fun rememberVideoMiniPlayerState(
  * - Customizable [VideoPlayerColors] and slot APIs ([topBarActions], [bottomBarActions], [videoOverlay])
  */
 @Composable
-fun VideoMiniPlayerContainer(
+public fun VideoMiniPlayerContainer(
     playerState: VideoPlayerState,
     modifier: Modifier = Modifier,
     miniPlayerState: VideoMiniPlayerState = rememberVideoMiniPlayerState(),
     colors: VideoPlayerColors = VideoPlayerDefaults.colors(),
     miniPlayerHeight: Dp = 64.dp,
     miniPlayerBottomPadding: Dp = 0.dp,
-    onNextClick: (() -> Unit)? = null,
-    onPreviousClick: (() -> Unit)? = null,
-    onQualitySelected: ((VideoQualityOption) -> Unit)? = null,
-    onCaptionSelected: ((CaptionTrackOption) -> Unit)? = null,
-    topBarActions: (@Composable RowScope.() -> Unit)? = null,
-    bottomBarActions: (@Composable RowScope.() -> Unit)? = null,
-    videoOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    callbacks: VideoPlayerCallbacks = VideoPlayerCallbacks(),
+    slots: VideoPlayerSlots = VideoPlayerSlots(),
     onCloseMiniPlayer: () -> Unit = {
         playerState.pause()
         miniPlayerState.dismiss()
@@ -489,18 +485,14 @@ fun VideoMiniPlayerContainer(
                             modifier = videoModifier,
                             colors = colors,
                             showCollapseButton = true,
-                            onCollapseClick = { miniPlayerState.collapse() },
-                            onNextClick = onNextClick,
-                            onPreviousClick = onPreviousClick,
-                            onQualitySelected = onQualitySelected,
-                            onCaptionSelected = onCaptionSelected,
-                            topBarActions = topBarActions,
-                            bottomBarActions = bottomBarActions,
-                            videoOverlay = videoOverlay,
                             enableFullscreenHandling = true,
                             enableGestures = isExpandedInteractive,
                             enableSwipeFullscreen = false,
                             showControlsOverlay = isExpandedInteractive,
+                            callbacks = callbacks.copy(
+                                onCollapse = { miniPlayerState.collapse() },
+                            ),
+                            slots = slots,
                         )
                     }
 
