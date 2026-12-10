@@ -301,7 +301,7 @@ public class VideoPlayerSlots(
 }
 
 /**
- * Formats a duration in milliseconds into YouTube-style timestamp strings:
+ * Formats a duration in milliseconds into Video Player timestamp strings:
  * - Under 1 hour: `M:SS` (e.g. `0:05`, `12:34`)
  * - 1 hour or more: `H:MM:SS` (e.g. `1:05:09`)
  */
@@ -320,7 +320,7 @@ public fun formatDuration(millis: Long): String {
 }
 
 /**
- * Formats playback speed into YouTube-style labels (e.g. `1.0f` -> `"Normal"`, `1.5f` -> `"1.5x"`).
+ * Formats playback speed into Video Player labels (e.g. `1.0f` -> `"Normal"`, `1.5f` -> `"1.5x"`).
  */
 public fun formatPlaybackSpeed(speed: Float): String {
     if (speed == 1.0f) return "Normal"

@@ -11,7 +11,7 @@ This document tracks post-`1.0.0` enhancements prioritized for **V2.0** while we
 2. **Skeleton / Shimmer Loading State (`isLoading` & `loadingContent`)**
    - Provide built-in 16:9 shimmer skeleton cards matching `config.columns` during initial GraphQL loads and fast-scroll page jumps (`onJumpToIndex`) instead of showing the empty state.
 3. **Watched Progress Bar on List Thumbnails (`VideoListItem.watchedFraction`)**
-   - Render a classic YouTube-style 3dp red watched progress strip along the bottom edge of partially watched video thumbnails (with live progress updates during inline preview playback).
+   - Render a 3dp accent watched progress strip along the bottom edge of partially watched video thumbnails (with live progress updates during inline preview playback).
 4. **Inline Preview Mute Toggle & Quick Scroll-to-Top**
    - Expose an inline mute/unmute toggle on `VideoPreviewController` (speaker icon in thumbnail corner) and optional toolbar-tap / floating "Back to top" affordance for jumping back to `#1` from deep in a 25,000+ item catalog.
 
@@ -19,7 +19,7 @@ This document tracks post-`1.0.0` enhancements prioritized for **V2.0** while we
 
 ## Video Players (`SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `components.VideoPlayer`)
 
-5. **YouTube-Style Long-Press `2x` Speed Boost**
+5. **Video Player Long-Press `2x` Speed Boost**
    - Press and hold anywhere on the player surface to temporarily play at `2x` with a top `"2x »"` pill, snapping back to the prior playback speed on release (`VideoPlayerConfig.enableLongPressSpeedBoost`).
 6. **Picture-in-Picture (PiP) Mode & Resume Position**
    - Add `isInPictureInPictureMode: Boolean` on `VideoPlayer` to automatically hide controls/overlays while in PiP, plus `initialPositionMs` on `VideoItem` for resuming partially watched videos.

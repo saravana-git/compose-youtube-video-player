@@ -1,8 +1,8 @@
-# Compose YouTube Video Player (`com.videoplayer`)
+# Compose Video Player (`com.videoplayer`)
 
 [![JitPack](https://jitpack.io/v/saravana-git/compose-youtube-video-player.svg)](https://jitpack.io/#saravana-git/compose-youtube-video-player)
 
-A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built to mirror the mobile YouTube experience — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed with **Kotlin `explicitApi()`**, **binary-safe `@Immutable` holders**, **zero `@UnstableApi` leakage on UI composables**, inversion of control via external `ExoPlayer` injection, smooth single-instance MP4 list previews, Photos/Contacts-style grouped 25k fast scrolling, and gapless playlist / Shorts queues.
+A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built for modern mobile video playback and browsing — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed with **Kotlin `explicitApi()`**, **binary-safe `@Immutable` holders**, **zero `@UnstableApi` leakage on UI composables**, inversion of control via external `ExoPlayer` injection, smooth single-instance MP4 list previews, Photos/Contacts-style grouped 25k fast scrolling, and gapless playlist / Shorts queues.
 
 ## Documentation
 
@@ -18,7 +18,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 | Portrait Mode (Top `VideoPlayer` + Bottom Playlist) | Fullscreen Shorts-Style Vertical Swipe (Next / Previous) |
 | :---: | :---: |
-| <img src="docs/screenshots/player_playlist_screen.png" alt="MultipleVideoPlayerScreen Portrait Layout" width="260" /> | <img src="docs/screenshots/player_fullscreen_shorts_swipe.gif" alt="Fullscreen YouTube Shorts-Style Vertical Swipe" width="460" /> |
+| <img src="docs/screenshots/player_playlist_screen.png" alt="MultipleVideoPlayerScreen Portrait Layout" width="260" /> | <img src="docs/screenshots/player_fullscreen_shorts_swipe.gif" alt="Fullscreen Video Player Vertical Swipe" width="460" /> |
 
 ### Swipe-Up Enter Fullscreen & Swipe-Down Exit Fullscreen (`components.VideoPlayer`)
 
@@ -123,7 +123,7 @@ val listState = rememberVideoListState(
         previewStartDelayMs = 350L,
         enableLongPressPreview = true,
         pinHeader = false,           // Enter-always collapsible headerSlot
-        columns = 1,                 // 1 = YouTube Home feed, 2+ = multi-column grid
+        columns = 1,                 // 1 = Video Player feed, 2+ = multi-column grid
         enableFastScrollbar = true,  // Draggable right-edge fast scrollbar for 25,000+ items
     ),
     previewDataSourceFactory = okHttpDataSourceFactory, // Optional auth / custom OkHttp for MP4 previews
@@ -316,7 +316,7 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | Module / File | Responsibility |
 | --- | --- |
 | `youtube-player/build.gradle.kts` | Android library module (`namespace = "com.videoplayer"`, Kotlin `explicitApi()`, `maven-publish`) |
-| `screen/VideoListScreen.kt` | YouTube Home-style video list/grid screen with grouped holders, behind-grid preview engine, collapsible `headerSlot` & 25k fast scroll |
+| `screen/VideoListScreen.kt` | Video Player list/grid screen with grouped holders, behind-grid preview engine, collapsible `headerSlot` & 25k fast scroll |
 | `screen/SingleVideoPlayerScreen.kt` | Single-video watch screen built on `components.VideoPlayer` |
 | `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `VideoShortsPager` built on `components.VideoPlayer` |
 | `components/VideoPlayer.kt` | Core canonical state-hoisted `VideoPlayer` & `VideoSurface` component |
@@ -324,7 +324,7 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `components/VideoListItemCard.kt` | Reusable video card with static thumbnail, behind-grid preview window, 4 corner overlays & bottom slot |
 | `components/VideoListFastScrollbar.kt` | Photos/Contacts-style grouped & 25k-item fast scrollbar with right-edge landmark ticks & section haptics |
 | `components/VideoControlsOverlay.kt` | Top/center/bottom controls, conditional back arrow, `topBarActions` & `bottomBarActions` slots |
-| `components/VideoSeekBar.kt` | Themed YouTube-red seek bar with scrub preview pill & 2dp mini progress strip |
+| `components/VideoSeekBar.kt` | Themed accent-colored seek bar with scrub preview pill & 2dp mini progress strip |
 | `components/VideoGestureOverlay.kt` | Single-tap toggle and configurable cumulative double-tap seek with ripple & chevrons |
 | `components/VideoSettingsSheet.kt` | Material 3 `ModalBottomSheet` for Quality, Playback Speed, Captions, and Audio |
 | `components/VideoFullscreenHandler.kt` | Orientation lock, immersive system bars, `BackHandler`, and fullscreen swipe animations |

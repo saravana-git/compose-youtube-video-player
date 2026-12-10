@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 /**
- * YouTube-style overlay controls layer featuring:
+ * Video Player overlay controls layer featuring:
  * - Top bar with conditional back/collapse arrow (hidden in portrait unless requested), title,
  *   custom [topBarActions] slot, captions toggle, and settings gear
  * - Center transport bar (previous, play/pause/replay/retry or buffering spinner, next)

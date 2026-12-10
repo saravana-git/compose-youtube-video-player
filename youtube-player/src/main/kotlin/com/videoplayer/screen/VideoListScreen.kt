@@ -122,7 +122,7 @@ internal fun computeCollapsibleHeaderOffset(
 }
 
 /**
- * YouTube Home-style video list / grid screen engineered for silky 60/120fps scrolling even across
+ * Video Player list / grid screen engineered for silky 60/120fps scrolling even across
  * 25,000+ item GraphQL catalogs where every item has a video preview:
  *
  * - **Zero `AndroidView`s inside `LazyVerticalGrid` + 100% Native Touch/Scroll on Active Previews:**

@@ -158,7 +158,7 @@ internal fun VideoFullscreenSwipeHintOverlay(
 }
 
 /**
- * Handles YouTube-style fullscreen behaviour:
+ * Handles Video Player fullscreen behaviour:
  * - Locks the host [Activity] according to [orientation] when entering fullscreen
  * - Hides system status and navigation bars using transient swipe-to-reveal immersive mode
  * - Restores orientation and system bars on exit or disposal

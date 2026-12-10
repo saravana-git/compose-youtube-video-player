@@ -76,9 +76,9 @@ afterEvaluate {
                 from(components["release"])
 
                 pom {
-                    name.set("Compose YouTube Video Player")
+                    name.set("Compose Video Player")
                     description.set(
-                        "Jetpack Compose + Material 3 + Media3 ExoPlayer video player library mimicking YouTube's mobile media player."
+                        "Jetpack Compose + Material 3 + Media3 ExoPlayer mobile video player library."
                     )
                     url.set("https://github.com/saravana-git/compose-youtube-video-player")
                 }

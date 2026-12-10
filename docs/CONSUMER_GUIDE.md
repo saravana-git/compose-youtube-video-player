@@ -1,6 +1,6 @@
 # Consumer Integration & Performance Best Practices Guide
 
-This guide explains how host Android apps (such as LAN media browsers, authenticated streaming apps, or playlist/Shorts feeds) should configure `ExoPlayer`, caching, networking, and Compose integration to get **instant (< 300ms), zero-flicker video playback, smooth list previews, and seamless swiping** with `compose-youtube-video-player`.
+This guide explains how host Android apps (such as LAN media browsers, authenticated streaming apps, or playlist/Shorts feeds) should configure `ExoPlayer`, caching, networking, and Compose integration to get **instant (< 300ms), zero-flicker video playback, smooth list previews, and seamless swiping** with **Compose Video Player**.
 
 > **Upgrading from `1.0.0-alpha9`?** See the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha10`)](MIGRATION_ALPHA9_TO_ALPHA10.md)** for the neutral `com.videoplayer` package rename, domain-grouped `VideoListScreen`, and canonical state-hoisted player APIs.
 
@@ -120,7 +120,7 @@ Even on a fast gigabit LAN, three server/file traits can add 1–3 seconds of st
 
 ## 4. Seamless Video Thumbnail Posters & Zero-Lag Transitions
 
-YouTube feels instantaneous on swipe because the incoming page already displays the **real video thumbnail** (matching the video's aspect ratio) and hides any spinner unless decoding actually stalls. The library supports three ways to show real posters with automatic neighbor prefetching into RAM (`VideoThumbnailCache`, 24 MB LRU):
+Video Player feels instantaneous on swipe because the incoming page already displays the **real video thumbnail** (matching the video's aspect ratio) and hides any spinner unless decoding actually stalls. The library supports three ways to show real posters with automatic neighbor prefetching into RAM (`VideoThumbnailCache`, 24 MB LRU):
 
 1. **Supply `thumbnailUri` on `VideoItem` (easiest):**
    ```kotlin
@@ -155,7 +155,7 @@ YouTube feels instantaneous on swipe because the incoming page already displays 
 
 ---
 
-## 5. YouTube Home-Style Video List Screen (`VideoListScreen`)
+## 5. Video List Screen (`VideoListScreen`)
 
 Use `com.videoplayer.screen.VideoListScreen` for large video feeds or grids with static thumbnails (`.jpg`/`.png`/`.webp`) and/or small `.mp4` previews:
 
@@ -177,7 +177,7 @@ val listState = rememberVideoListState(
         enablePreviewCaching = true,    // Reuses shared 150 MB SimpleCache for instant replay
         previewBufferForPlaybackMs = 200,
         pinHeader = false,              // Enter-always collapsible headerSlot (hides on scroll up, reappears on scroll down)
-        columns = 1,                    // 1 = YouTube Home feed, 2+ = grid
+        columns = 1,                    // 1 = Video Player feed, 2+ = grid
         paginationThreshold = 6,
     ),
     // Pass your authenticated OkHttpDataSource.Factory so LAN MP4 previews reuse your auth & sockets
@@ -332,9 +332,9 @@ Always declare `configChanges` on your host `Activity` in `AndroidManifest.xml` 
 
 | Package | Public APIs |
 | --- | --- |
-| `com.youtubeplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
-| `com.youtubeplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
-| `com.youtubeplayer` | `VideoListItem`, `VideoListConfig`, `VideoListScrollInfo`, `VideoItem`, `VideoPlayerConfig`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerColors`, `VideoPlayerDefaults`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed`, `clampSeekPosition` |
+| `com.videoplayer.screen` | `VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager` |
+| `com.videoplayer.components` | `VideoPlayer`, `VideoSurface`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `rememberVideoPreviewController`, `VideoMiniPlayerContainer`, `VideoMiniPlayerState`, `MiniPlayerMode`, `rememberVideoMiniPlayerState`, `VideoControlsOverlay`, `VideoSeekBar`, `VideoMiniProgressBar`, `VideoGestureOverlay`, `VideoSettingsBottomSheet`, `VideoFullscreenEffect` |
+| `com.videoplayer` | `VideoListState`, `rememberVideoListState`, `VideoListDefaults`, `VideoListConfig`, `VideoListColors`, `VideoListLayout`, `VideoListPagination`, `VideoListFastScroll`, `VideoListThumbnailOverlays`, `VideoListItem`, `VideoListScrollInfo`, `VideoListScrollSection`, `VideoListSectionDistribution`, `VideoListSectionJumpTarget`, `VideoItem`, `VideoPlayerState`, `rememberVideoPlayerState`, `VideoPlayerDefaults`, `VideoPlayerConfig`, `VideoPlayerColors`, `VideoPlayerCallbacks`, `VideoPlayerSlots`, `VideoPlayerCache`, `VideoThumbnailCache`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption`, `SeekDirection`, `formatDuration`, `formatPlaybackSpeed` |
 
 ---
 

@@ -81,7 +81,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * Multi-video playlist player screen mimicking YouTube's Watch Playlist + YouTube Shorts fullscreen experience:
+ * Multi-video playlist player screen combining a Watch Playlist portrait view with a vertical Shorts-style fullscreen experience:
  *
  * - **Portrait mode:** Shows the 16:9 [VideoPlayer] pinned at the top and the scrollable current
  *   playlist underneath with active-item highlighting and scroll-to-current synchronization.
@@ -165,7 +165,7 @@ public fun MultipleVideoPlayerScreen(
 }
 
 /**
- * Standalone YouTube Shorts / gapless queue vertical swipe feed backed by [VideoPlayerState].
+ * Standalone Video Player Shorts / gapless queue vertical swipe feed backed by [VideoPlayerState].
  *
  * Displays the real thumbnail poster of each adjacent video (via [thumbnailContent],
  * [VideoItem.thumbnailUri], or automatic frame-0 extraction) and delays the loading spinner
@@ -318,7 +318,7 @@ public fun VideoShortsPager(
                         slots = effectiveSlots,
                     )
 
-                    // Seamless YouTube-style thumbnail poster covering the surface until frame 0
+                    // Seamless Video Player thumbnail poster covering the surface until frame 0
                     // renders — with NO spinner for the first `loadingSpinnerDelayMs` (450ms) so
                     // fast switches simply bring the thumbnail to life without feeling laggy.
                     AnimatedVisibility(

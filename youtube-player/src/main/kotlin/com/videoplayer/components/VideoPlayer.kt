@@ -64,7 +64,7 @@ public fun VideoSurface(
         factory = { context ->
             val playerView = if (useTextureView) {
                 LayoutInflater.from(context)
-                    .inflate(R.layout.youtube_player_texture_view, null, false) as PlayerView
+                    .inflate(R.layout.video_player_texture_view, null, false) as PlayerView
             } else {
                 PlayerView(context)
             }

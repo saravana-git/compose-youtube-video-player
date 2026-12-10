@@ -47,7 +47,7 @@ import com.videoplayer.VideoListItem
 import com.videoplayer.rememberVideoListThumbnail
 
 /**
- * YouTube Home-style video card component with:
+ * Video Player feed/grid video card component with:
  * - Static thumbnail layer ([thumbnailContent] slot or built-in cached [VideoListItem.thumbnailUri] /
  *   frame-0 loader) that renders instantaneously during fast scrolling.
  * - Optional inline video preview layer when [embedPreviewSurface] is `true` (standalone use),

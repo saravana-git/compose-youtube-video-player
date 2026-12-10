@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /**
- * Custom YouTube-style timeline scrubber featuring:
+ * Custom Video Player timeline scrubber featuring:
  * - Configurable [VideoPlayerColors] for track, buffer, accent, and scrub preview pill
  * - Animated track height & thumb radius while scrubbing
  * - Floating timestamp preview pill above the thumb during drag
@@ -221,7 +221,7 @@ public fun VideoSeekBar(
 }
 
 /**
- * Thin 2dp YouTube-style non-interactive progress strip used along the bottom edge of the mini-player.
+ * Thin 2dp Video Player non-interactive progress strip used along the bottom edge of the mini-player.
  */
 @Composable
 public fun VideoMiniProgressBar(

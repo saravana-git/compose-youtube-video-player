@@ -50,7 +50,7 @@ internal enum class SettingsSheetPage {
 }
 
 /**
- * YouTube-style Material 3 [ModalBottomSheet] providing quick access to:
+ * Video Player Material 3 [ModalBottomSheet] providing quick access to:
  * - Quality selection (Media3 auto-discovered tracks or custom quality hooks)
  * - Playback speed (`0.25x` .. `2x`, with `Normal` for `1.0x`)
  * - Captions / subtitles selection (Media3 text tracks or custom caption hooks)

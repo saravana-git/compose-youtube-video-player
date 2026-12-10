@@ -66,7 +66,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Display state of the expandable/collapsible YouTube mini-player container.
+ * Display state of the expandable/collapsible Video Player mini-player container.
  */
 public enum class MiniPlayerMode {
     EXPANDED,
@@ -82,7 +82,7 @@ private enum class ContainerVerticalDragMode {
 }
 
 /**
- * State holder driving YouTube's swipe-down-to-mini-player transition.
+ * State holder driving Video Player's swipe-down-to-mini-player transition.
  */
 @Stable
 public class VideoMiniPlayerState(
@@ -178,7 +178,7 @@ public fun rememberVideoMiniPlayerState(
 }
 
 /**
- * Full YouTube-style watch screen container supporting:
+ * Full Video Player watch screen container supporting:
  * - Swipe DOWN to collapse into a bottom mini-player, swipe UP from expanded to enter fullscreen,
  *   and swipe DOWN from fullscreen to exit back to portrait
  * - Single mounted [PlayerView] across expanded, dragging, mini-player, and fullscreen states (zero flicker)

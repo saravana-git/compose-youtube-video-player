@@ -26,7 +26,7 @@ import java.io.IOException
 
 /**
  * Shared Media3 LRU disk cache, fast-start [LoadControl], and background playlist neighbor
- * prefetcher for instant YouTube Shorts / playlist swipe transitions.
+ * prefetcher for instant Video Player Shorts / playlist swipe transitions.
  *
  * Host apps supplying their own `ExoPlayer` can also call [createCachedDataSourceFactory] and
  * [createFastStartLoadControl] directly to get sub-second startup on authenticated or custom streams.
@@ -34,7 +34,7 @@ import java.io.IOException
 @OptIn(UnstableApi::class)
 public object VideoPlayerCache {
 
-    private const val CACHE_DIR_NAME = "youtube_player_media_cache"
+    private const val CACHE_DIR_NAME = "video_player_media_cache"
     private const val DEFAULT_MAX_CACHE_BYTES = 150L * 1024L * 1024L // 150 MB LRU
 
     @Volatile
