@@ -2,7 +2,7 @@
 
 `1.0.0-alpha10` is our **pre-beta industry-standard API refactor**, cleaning up the public API surface before freezing for `1.0.0-beta1`:
 
-- **Neutral Root Package (`com.videoplayer`):** Renamed Kotlin root package and Android `namespace` from `com.youtubeplayer` → `com.videoplayer` (`com.videoplayer.screen`, `com.videoplayer.components`). JitPack Maven coordinates stay unchanged (`com.github.saravana-git:compose-youtube-video-player`).
+- **Neutral Root Package (`com.videoplayer`) & Repo Rename (`compose-video-player`):** Renamed Kotlin root package and Android `namespace` from `com.youtubeplayer` → `com.videoplayer` (`com.videoplayer.screen`, `com.videoplayer.components`), renamed the `:youtube-player` module to `:video-player`, and renamed the repository/JitPack artifact from `compose-youtube-video-player` → `compose-video-player` (`com.github.saravana-git:compose-video-player:1.0.0-alpha10`).
 - **Domain-Grouped `VideoListScreen` API:** Cut 39 flat parameters down to cohesive, binary-safe holders — **`VideoListState`**, **`VideoListDefaults`** (`config`, `colors`, `layout`), **`VideoListPagination`**, **`VideoListFastScroll`** (including Photos/Contacts-style grouped fast scroll with landmark ticks & section haptics), and **`VideoListThumbnailOverlays`** — while keeping familiar `*Slot` names.
 - **Single Canonical State-Hoisted Player Composables:** Consolidated duplicated 3-overload player signatures into one canonical `state: VideoPlayerState` signature on **`VideoPlayer`**, **`SingleVideoPlayerScreen`**, **`MultipleVideoPlayerScreen`**, and **`VideoShortsPager`**, paired with unified **`VideoPlayerCallbacks`** and **`VideoPlayerSlots`**.
 - **Zero Media3 `@UnstableApi` Leakage on UI Screens:** Hoisted all Media3 `ExoPlayer`, `DataSource.Factory`, and `CacheDataSource.Factory` parameters into `rememberVideoListState(...)` and `rememberVideoPlayerState(...)`.
@@ -18,7 +18,7 @@ dependencies {
     // implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha9")
 
     // After:
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10")
+    implementation("com.github.saravana-git:compose-video-player:1.0.0-alpha10")
 }
 ```
 
@@ -262,7 +262,7 @@ VideoPlayer(
 
 ## 6. Quick Upgrade Checklist
 
-1. Bump dependency to `com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10`.
+1. Bump dependency and renamed repository coordinate to `com.github.saravana-git:compose-video-player:1.0.0-alpha10` (note the artifact rename from `compose-youtube-video-player`).
 2. Replace `import com.youtubeplayer.` with `import com.videoplayer.`.
 3. Update `VideoListScreen` call sites to pass `state = rememberVideoListState(...)`, `pagination = VideoListPagination(...)`, `fastScroll = VideoListFastScroll(...)`, `thumbnailOverlays = VideoListThumbnailOverlays(...)`, `colors = VideoListDefaults.colors(...)`, and `layout = VideoListDefaults.layout(...)`.
 4. Update `VideoPlayer`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`, and `VideoMiniPlayerContainer` to pass `state = rememberVideoPlayerState(...)`, `callbacks = VideoPlayerCallbacks(...)`, and `slots = VideoPlayerSlots(...)`.

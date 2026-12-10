@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "compose-youtube-video-player"
+rootProject.name = "compose-video-player"
 include(":video-player")

@@ -50,8 +50,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ steps.tag.outputs.value }}"
-          M2="$HOME/.m2/repository/com/github/saravana-git/compose-youtube-video-player/$TAG"
+          M2="$HOME/.m2/repository/com/github/saravana-git/compose-video-player/$TAG"
           gh release upload "$TAG" \
-            "$M2/compose-youtube-video-player-$TAG.aar" \
-            "$M2/compose-youtube-video-player-$TAG-sources.jar" \
+            "$M2/compose-video-player-$TAG.aar" \
+            "$M2/compose-video-player-$TAG-sources.jar" \
             --clobber

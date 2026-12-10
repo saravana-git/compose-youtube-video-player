@@ -1,6 +1,6 @@
 # Compose Video Player (`com.videoplayer`)
 
-[![JitPack](https://jitpack.io/v/saravana-git/compose-youtube-video-player.svg)](https://jitpack.io/#saravana-git/compose-youtube-video-player)
+[![JitPack](https://jitpack.io/v/saravana-git/compose-video-player.svg)](https://jitpack.io/#saravana-git/compose-video-player)
 
 A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android library built for modern mobile video playback and browsing — organized into ready-to-use **Screens** (`VideoListScreen`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`) and modular **Components** (`VideoPlayer`, `VideoListItemCard`, `VideoListFastScrollbar`, `VideoPreviewController`, `VideoMiniPlayerContainer`), designed with **Kotlin `explicitApi()`**, **binary-safe `@Immutable` holders**, **zero `@UnstableApi` leakage on UI composables**, inversion of control via external `ExoPlayer` injection, smooth single-instance MP4 list previews, Photos/Contacts-style grouped 25k fast scrolling, and gapless playlist / Shorts queues.
 
@@ -46,8 +46,8 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ### Via JitPack
 
-- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha10)
-- **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-video-player](https://jitpack.io/#saravana-git/compose-video-player/1.0.0-alpha10)
+- **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-video-player/releases](https://github.com/saravana-git/compose-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
 
@@ -65,7 +65,7 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10")
+    implementation("com.github.saravana-git:compose-video-player:1.0.0-alpha10")
 }
 ```
 

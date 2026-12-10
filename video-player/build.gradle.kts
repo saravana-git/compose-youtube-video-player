@@ -70,7 +70,7 @@ afterEvaluate {
         publications {
             register<MavenPublication>("release") {
                 groupId = project.findProperty("GROUP_ID")?.toString() ?: "com.github.saravana-git"
-                artifactId = project.findProperty("ARTIFACT_ID")?.toString() ?: "compose-youtube-video-player"
+                artifactId = project.findProperty("ARTIFACT_ID")?.toString() ?: "compose-video-player"
                 version = project.findProperty("VERSION")?.toString() ?: "1.0.0-alpha10"
 
                 from(components["release"])
@@ -80,7 +80,7 @@ afterEvaluate {
                     description.set(
                         "Jetpack Compose + Material 3 + Media3 ExoPlayer mobile video player library."
                     )
-                    url.set("https://github.com/saravana-git/compose-youtube-video-player")
+                    url.set("https://github.com/saravana-git/compose-video-player")
                 }
             }
         }
