@@ -43,7 +43,7 @@ jobs:
       - name: Run unit tests and build release AAR & sources JAR
         run: |
           chmod +x gradlew
-          ./gradlew :youtube-player:testDebugUnitTest :youtube-player:assembleRelease :youtube-player:publishToMavenLocal -PVERSION="${{ steps.tag.outputs.value }}"
+          ./gradlew :video-player:testDebugUnitTest :video-player:assembleRelease :video-player:publishToMavenLocal -PVERSION="${{ steps.tag.outputs.value }}"
 
       - name: Upload AAR and sources JAR to GitHub Release
         env:

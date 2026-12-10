@@ -74,14 +74,14 @@ dependencies {
 ### Build Binary Locally (Release AAR / MavenLocal)
 
 ```bash
-# Build release binary AAR -> youtube-player/build/outputs/aar/youtube-player-release.aar
-./gradlew :youtube-player:assembleRelease
+# Build release binary AAR -> video-player/build/outputs/aar/video-player-release.aar
+./gradlew :video-player:assembleRelease
 
 # Publish AAR + sources JAR + POM to ~/.m2/repository
-./gradlew :youtube-player:publishToMavenLocal
+./gradlew :video-player:publishToMavenLocal
 
 # Run library unit tests
-./gradlew :youtube-player:testDebugUnitTest
+./gradlew :video-player:testDebugUnitTest
 ```
 
 ## AndroidManifest Configuration
@@ -315,7 +315,7 @@ For the best swipe, startup, and scrolling experience (especially with external 
 
 | Module / File | Responsibility |
 | --- | --- |
-| `youtube-player/build.gradle.kts` | Android library module (`namespace = "com.videoplayer"`, Kotlin `explicitApi()`, `maven-publish`) |
+| `video-player/build.gradle.kts` | Android library module (`namespace = "com.videoplayer"`, Kotlin `explicitApi()`, `maven-publish`) |
 | `screen/VideoListScreen.kt` | Video Player list/grid screen with grouped holders, behind-grid preview engine, collapsible `headerSlot` & 25k fast scroll |
 | `screen/SingleVideoPlayerScreen.kt` | Single-video watch screen built on `components.VideoPlayer` |
 | `screen/MultipleVideoPlayerScreen.kt` | Multi-video playlist screen & gapless `VideoShortsPager` built on `components.VideoPlayer` |
