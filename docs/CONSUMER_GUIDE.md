@@ -2,7 +2,7 @@
 
 This guide explains how host Android apps (such as LAN media browsers, authenticated streaming apps, or playlist/Shorts feeds) should configure `ExoPlayer`, caching, networking, and Compose integration to get **instant (< 300ms), zero-flicker video playback, smooth list previews, and seamless swiping** with `compose-youtube-video-player`.
 
-> **Upgrading from `1.0.0-alpha9`?** See the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha11`)](MIGRATION_ALPHA9_TO_ALPHA11.md)** for the neutral `com.videoplayer` package rename, domain-grouped `VideoListScreen`, and canonical state-hoisted player APIs.
+> **Upgrading from `1.0.0-alpha9`?** See the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha10`)](MIGRATION_ALPHA9_TO_ALPHA10.md)** for the neutral `com.videoplayer` package rename, domain-grouped `VideoListScreen`, and canonical state-hoisted player APIs.
 
 ---
 

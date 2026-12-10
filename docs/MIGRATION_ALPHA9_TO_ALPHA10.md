@@ -1,6 +1,6 @@
-# Migration Guide: `1.0.0-alpha9` → `1.0.0-alpha11`
+# Migration Guide: `1.0.0-alpha9` → `1.0.0-alpha10`
 
-`1.0.0-alpha11` is our **pre-beta industry-standard API refactor**, cleaning up the public API surface before freezing for `1.0.0-beta1`:
+`1.0.0-alpha10` is our **pre-beta industry-standard API refactor**, cleaning up the public API surface before freezing for `1.0.0-beta1`:
 
 - **Neutral Root Package (`com.videoplayer`):** Renamed Kotlin root package and Android `namespace` from `com.youtubeplayer` → `com.videoplayer` (`com.videoplayer.screen`, `com.videoplayer.components`). JitPack Maven coordinates stay unchanged (`com.github.saravana-git:compose-youtube-video-player`).
 - **Domain-Grouped `VideoListScreen` API:** Cut 39 flat parameters down to cohesive, binary-safe holders — **`VideoListState`**, **`VideoListDefaults`** (`config`, `colors`, `layout`), **`VideoListPagination`**, **`VideoListFastScroll`** (including Photos/Contacts-style grouped fast scroll with landmark ticks & section haptics), and **`VideoListThumbnailOverlays`** — while keeping familiar `*Slot` names.
@@ -18,7 +18,7 @@ dependencies {
     // implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha9")
 
     // After:
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha11")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10")
 }
 ```
 
@@ -26,7 +26,7 @@ dependencies {
 
 ## 2. Package Rename (`com.youtubeplayer` → `com.videoplayer`)
 
-| `1.0.0-alpha9` | `1.0.0-alpha11` |
+| `1.0.0-alpha9` | `1.0.0-alpha10` |
 | --- | --- |
 | `com.youtubeplayer.*` | `com.videoplayer.*` |
 | `com.youtubeplayer.screen.*` | `com.videoplayer.screen.*` |
@@ -41,7 +41,7 @@ Quick project-wide replace:
 
 ### Parameter Mapping
 
-| `1.0.0-alpha9` Flat Parameters | `1.0.0-alpha11` Grouped Holder |
+| `1.0.0-alpha9` Flat Parameters | `1.0.0-alpha10` Grouped Holder |
 | --- | --- |
 | `config`, `gridState`, `previewExoPlayer`, `previewDataSourceFactory`, `previewController` | `state: VideoListState = rememberVideoListState(config, gridState, previewExoPlayer, previewDataSourceFactory)` |
 | `fastScrollbarThumbColor`, `fastScrollbarActiveThumbColor` (+ Scaffold/TopAppBar/header colors) | `colors: VideoListColors = VideoListDefaults.colors(...)` |
@@ -80,7 +80,7 @@ VideoListScreen(
 )
 ```
 
-### After (`1.0.0-alpha11`)
+### After (`1.0.0-alpha10`)
 
 ```kotlin
 import com.videoplayer.VideoListDefaults
@@ -162,7 +162,7 @@ SingleVideoPlayerScreen(
 )
 ```
 
-**After (`1.0.0-alpha11`):**
+**After (`1.0.0-alpha10`):**
 ```kotlin
 val playerState = rememberVideoPlayerState(
     video = videoItem,
@@ -192,7 +192,7 @@ MultipleVideoPlayerScreen(
 )
 ```
 
-**After (`1.0.0-alpha11` — zero `@UnstableApi` on the screen composable!):**
+**After (`1.0.0-alpha10` — zero `@UnstableApi` on the screen composable!):**
 ```kotlin
 val playerState = rememberVideoPlayerState(
     items = items,
@@ -232,7 +232,7 @@ VideoPlayer(
 )
 ```
 
-**After (`1.0.0-alpha11`):**
+**After (`1.0.0-alpha10`):**
 ```kotlin
 val playerState = rememberVideoPlayerState(exoPlayer = exoPlayer)
 
@@ -252,7 +252,7 @@ VideoPlayer(
 
 ---
 
-## 5. Other Cleanup in `1.0.0-alpha11`
+## 5. Other Cleanup in `1.0.0-alpha10`
 
 - **`VideoPlayerSample.kt` removed** from the published AAR (see `README.md` and [CONSUMER_GUIDE.md](CONSUMER_GUIDE.md) for current integration snippets).
 - **`clampSeekPosition` internalized** (internal math helper; `formatDuration` and `formatPlaybackSpeed` remain `public` in `com.videoplayer`).
@@ -262,7 +262,7 @@ VideoPlayer(
 
 ## 6. Quick Upgrade Checklist
 
-1. Bump dependency to `com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha11`.
+1. Bump dependency to `com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10`.
 2. Replace `import com.youtubeplayer.` with `import com.videoplayer.`.
 3. Update `VideoListScreen` call sites to pass `state = rememberVideoListState(...)`, `pagination = VideoListPagination(...)`, `fastScroll = VideoListFastScroll(...)`, `thumbnailOverlays = VideoListThumbnailOverlays(...)`, `colors = VideoListDefaults.colors(...)`, and `layout = VideoListDefaults.layout(...)`.
 4. Update `VideoPlayer`, `SingleVideoPlayerScreen`, `MultipleVideoPlayerScreen`, `VideoShortsPager`, and `VideoMiniPlayerContainer` to pass `state = rememberVideoPlayerState(...)`, `callbacks = VideoPlayerCallbacks(...)`, and `slots = VideoPlayerSlots(...)`.

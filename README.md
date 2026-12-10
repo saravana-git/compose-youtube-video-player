@@ -6,7 +6,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ## Documentation
 
-- **[Migration Guide: `1.0.0-alpha9` → `1.0.0-alpha11`](docs/MIGRATION_ALPHA9_TO_ALPHA11.md)** — Pre-beta API refactor (`com.videoplayer` package, domain-grouped `VideoListScreen`, single canonical state-hoisted players, zero `@UnstableApi` on UI screens).
+- **[Migration Guide: `1.0.0-alpha9` → `1.0.0-alpha10`](docs/MIGRATION_ALPHA9_TO_ALPHA10.md)** — Pre-beta API refactor (`com.videoplayer` package, domain-grouped `VideoListScreen`, single canonical state-hoisted players, zero `@UnstableApi` on UI screens).
 - **[Consumer Integration & Performance Guide](docs/CONSUMER_GUIDE.md)** — Fast-start `ExoPlayer` setup, LAN MP4 checklist, seamless thumbnail posters, `VideoListScreen` preview tips, GraphQL 25k grouped fast scroll, and troubleshooting.
 - **[Migration Guide: `1.0.0-alpha8` → `1.0.0-alpha9`](docs/MIGRATION_ALPHA8_TO_ALPHA9.md)** — Earlier `bottomOverlaySlot(scrollInfo)`, fast scroll, and collapsible header changes.
 - **[Migration Guide: `1.0.0-alpha7` → `1.0.0-alpha8`](docs/MIGRATION_ALPHA7_TO_ALPHA8.md)** — Earlier `YouTube*` → `Video*` rename guide.
@@ -46,7 +46,7 @@ A publishable Jetpack Compose + Material 3 + Media3 (`ExoPlayer`) Android librar
 
 ### Via JitPack
 
-- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha11)
+- **JitPack Package Page:** [jitpack.io/#saravana-git/compose-youtube-video-player](https://jitpack.io/#saravana-git/compose-youtube-video-player/1.0.0-alpha10)
 - **GitHub Releases (AAR Downloads):** [github.com/saravana-git/compose-youtube-video-player/releases](https://github.com/saravana-git/compose-youtube-video-player/releases)
 
 Add JitPack to your root `settings.gradle.kts`:
@@ -65,11 +65,11 @@ Add the library dependency to your module's `build.gradle.kts`:
 
 ```kotlin
 dependencies {
-    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha11")
+    implementation("com.github.saravana-git:compose-youtube-video-player:1.0.0-alpha10")
 }
 ```
 
-> Upgrading from `1.0.0-alpha9`? Follow the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha11`)](docs/MIGRATION_ALPHA9_TO_ALPHA11.md)** to update the `com.videoplayer` package and clean state-hoisted APIs.
+> Upgrading from `1.0.0-alpha9`? Follow the **[Migration Guide (`1.0.0-alpha9` → `1.0.0-alpha10`)](docs/MIGRATION_ALPHA9_TO_ALPHA10.md)** to update the `com.videoplayer` package and clean state-hoisted APIs.
 
 ### Build Binary Locally (Release AAR / MavenLocal)
 
@@ -336,6 +336,6 @@ For the best swipe, startup, and scrolling experience (especially with external 
 | `VideoPlayerModels.kt` | `VideoItem`, `VideoPlayerConfig`, `VideoPlayerCallbacks`, `VideoPlayerSlots`, `FullscreenOrientation`, `VideoQualityOption`, `CaptionTrackOption` |
 | `VideoPlayerState.kt` | `VideoPlayerState` telemetry & controls + `rememberVideoPlayerState` overloads |
 | `src/test/.../VideoPlayerLogicTest.kt` | Unit tests for state, caching, preview focus, collapsible header, grouped fast-scroll sections, and binary-safe holders |
-| `docs/MIGRATION_ALPHA9_TO_ALPHA11.md` | Pre-beta migration guide (`1.0.0-alpha9` → `1.0.0-alpha11`) |
+| `docs/MIGRATION_ALPHA9_TO_ALPHA10.md` | Pre-beta migration guide (`1.0.0-alpha9` → `1.0.0-alpha10`) |
 | `docs/CONSUMER_GUIDE.md` | Consumer integration, caching, LAN MP4 & GraphQL 25k fast-scroll guide |
 | `docs/ROADMAP_V2.md` | Planned V2.0 improvements roadmap |
